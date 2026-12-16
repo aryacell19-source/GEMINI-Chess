@@ -26581,7 +26581,12 @@ body.member-spectator-3d .stage-wrap{
   return (Date.now() - lastHostSeenAt) < 12000;
  }
 
- // Pantau kapan terakhir kali PC Host merespons
+ function getMemberQuotaNum(obj){
+  if(!obj) return 0;
+  const v = (obj.quota !== undefined) ? obj.quota : ((obj.remaining !== undefined) ? obj.remaining : obj.plays);
+  return Math.max(0, Number(v || 0));
+ }
+
  if(typeof window.handleClientMemberPong === 'function'){
   const _origPong = window.handleClientMemberPong;
   window.handleClientMemberPong = function(d){
@@ -26591,7 +26596,7 @@ body.member-spectator-3d .stage-wrap{
  }
 
  async function fetchCloudVault(force){
-  if(!force && cloudVaultCache && (Date.now() - cloudVaultFetchedAt) < 15000) return cloudVaultCache;
+  if(!force && cloudVaultCache && (Date.now() - cloudVaultFetchedAt) < 12000) return cloudVaultCache;
   try{
    const res = await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, { cache: 'no-store' });
    if(!res.ok) return cloudVaultCache;
@@ -26634,7 +26639,143 @@ body.member-spectator-3d .stage-wrap{
   }catch(e){ return false; }
  }
 
- // 1. FALLBACK LOGIN 24 JAM VIA FIREBASE JIKA PC HOST OFFLINE / MATI LAMPU
+ async function syncFirebase247Once(myCode){
+  if(!mpAuthenticated || !myCode) return;
+  if(isHostOnlineRecently()) return;
+
+  try{
+   const pctEl = document.getElementById('mpDashSignalPct') || document.getElementById('mpSigPct');
+   if(pctEl) pctEl.textContent = '☁️ Cloud 24J';
+  }catch(e){}
+
+  const vault = await fetchCloudVault(false);
+  const allMembers = (vault && Array.isArray(vault.memberList)) ? vault.memberList : [];
+  const meObj = allMembers.find(x => String(x.code || '').trim().toUpperCase() === myCode);
+  if(meObj){
+   const qNow = getMemberQuotaNum(meObj);
+   if(typeof mpMyQuota !== 'undefined') mpMyQuota = qNow;
+   const qEl = document.getElementById('mpDashQuota');
+   if(qEl) qEl.textContent = `${qNow}x`;
+  }
+
+  const presObj = await fbGet('presence');
+  const now = Date.now();
+  const onlineCodes = new Set();
+  if(presObj && typeof presObj === 'object'){
+   Object.values(presObj).forEach(p => {
+    if(p && p.code && (now - Number(p.ts || 0)) < 25000) onlineCodes.add(String(p.code).toUpperCase());
+   });
+  }
+
+  // Ambil tantangan masuk untuk saya
+  const chObj = await fbGet('challenges/' + myCode);
+  const incomingList = [];
+  if(chObj && typeof chObj === 'object'){
+   Object.entries(chObj).forEach(([cid, ch]) => {
+    if(!ch || ch.status !== 'pending') return;
+    if((now - Number(ch.ts || 0)) > 180000) return;
+    incomingList.push({
+     id: cid,
+     fromCode: String(ch.fromCode || '').toUpperCase(),
+     fromName: ch.fromName || ch.fromCode || 'Member',
+     toCode: myCode,
+     minutes: Number(ch.minutes || 5),
+     mode: ch.mode || 'normal'
+    });
+    if(!fbSeenChallengeIds.has(cid)){
+     fbSeenChallengeIds.add(cid);
+     if(typeof handleClientDuelChallengePush === 'function'){
+      handleClientDuelChallengePush({
+       type: 'duel_challenge_push',
+       challengeId: cid,
+       fromCode: ch.fromCode,
+       fromName: ch.fromName,
+       toCode: myCode,
+       minutes: Number(ch.minutes || 5),
+       mode: ch.mode || 'normal'
+      });
+     }
+    }
+   });
+  }
+
+  // Kirim duelSnapshot dengan format persis yang dibaca renderMemberDuelLobbyUI()
+  if(typeof handleClientDuelSnapshotPush === 'function'){
+   const memberRows = allMembers
+    .filter(x => {
+     const c = String(x.code || '').trim().toUpperCase();
+     return c && c !== myCode;
+    })
+    .map(x => {
+     const c = String(x.code || '').trim().toUpperCase();
+     return {
+      code: c,
+      name: x.name || c,
+      quota: getMemberQuotaNum(x),
+      elo: Number(x.elo || 1000),
+      online: onlineCodes.has(c),
+      busy: false
+     };
+    });
+   handleClientDuelSnapshotPush({
+    type: 'duel_snapshot_push',
+    targetCode: myCode,
+    duelSnapshot: {
+     members: memberRows,
+     outgoing: [],
+     incoming: incomingList
+    }
+   });
+  }
+
+  // Cek Duel Aktif
+  if(fbActiveDuelId){
+   const duel = await fbGet('duels/' + fbActiveDuelId);
+   if(duel && Number(duel.updatedAt || 0) > fbLastDuelUpdatedAt){
+    fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
+    if(typeof handleClientDuelStateUpdate === 'function'){
+     handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
+    }
+   }
+  } else {
+   const myActive = await fbGet('active_duel_of/' + myCode);
+   if(myActive && myActive.duelId && (now - Number(myActive.ts || 0)) < 600000){
+    fbActiveDuelId = myActive.duelId;
+    const duel = await fbGet('duels/' + fbActiveDuelId);
+    if(duel && duel.status === 'playing'){
+     fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
+     if(typeof handleClientDuelStateUpdate === 'function'){
+      handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
+     }
+    }
+   }
+  }
+
+  // Poll Chat 24 Jam
+  const chatObj = await fbGet('chat');
+  if(chatObj && typeof chatObj === 'object'){
+   Object.entries(chatObj).forEach(([id, msg]) => {
+    if(!msg || fbSeenChatIds.has(id)) return;
+    fbSeenChatIds.add(id);
+    const toC = String(msg.toCode || 'ALL').toUpperCase();
+    const fromC = String(msg.fromCode || '').toUpperCase();
+    if(toC === 'ALL' || toC === myCode || fromC === myCode){
+     if(typeof handleClientMemberChatMsg === 'function'){
+      handleClientMemberChatMsg({
+       type: 'member_chat_msg',
+       id,
+       fromCode: fromC,
+       fromName: msg.fromName || fromC,
+       toCode: toC,
+       text: msg.text || '',
+       ts: msg.ts || now
+      });
+     }
+    }
+   });
+  }
+ }
+
  async function handleFirebase247Auth(pkt){
   const code = String(pkt.memberCode || '').trim().toUpperCase();
   const portalType = (pkt.portalType === 'vip') ? 'vip' : 'match';
@@ -26664,7 +26805,7 @@ body.member-spectator-3d .stage-wrap{
     });
     return;
    }
-   if(!m || Number(m.quota || 0) <= 0){
+   if(!m || getMemberQuotaNum(m) <= 0){
     handleClientMemberAuthReply({
      type: 'member_auth_reply', reqId: pkt.reqId || '', targetDeviceId: myDeviceInstanceId,
      ok: false, error: m ? '❌ Slot main Member Anda sudah habis (0x).' : '❌ ID Member tidak ditemukan di Cloud.'
@@ -26682,6 +26823,9 @@ body.member-spectator-3d .stage-wrap{
   }
 
   const found = m || g;
+  const foundQuota = getMemberQuotaNum(found);
+  const foundElo = Number(found.elo || 1000);
+
   const reply = {
    type: 'member_auth_reply',
    reqId: pkt.reqId || '',
@@ -26689,8 +26833,10 @@ body.member-spectator-3d .stage-wrap{
    ok: true,
    memberCode: code,
    memberName: found.name || code,
-   memberQuota: Number(found.quota || 0),
-   memberElo: Number(found.elo || 1200),
+   quota: foundQuota,
+   memberQuota: foundQuota,
+   elo: foundElo,
+   memberElo: foundElo,
    isGift: !!g,
    side: '',
    tourneyData: vault.tourneyData || null,
@@ -26701,10 +26847,18 @@ body.member-spectator-3d .stage-wrap{
   if(typeof handleClientMemberAuthReply === 'function'){
    handleClientMemberAuthReply(reply);
   }
-  startFirebase247Loop(code, found.name || code, Number(found.elo || 1200));
+  // Pastikan slot main langsung terpasang di Dashboard
+  try{
+   if(typeof mpMyQuota !== 'undefined') mpMyQuota = foundQuota;
+   if(typeof mpMyIsGift !== 'undefined') mpMyIsGift = !!g;
+   if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
+   const qEl = document.getElementById('mpDashQuota');
+   if(qEl) qEl.textContent = `${foundQuota}x`;
+  }catch(e){}
+
+  startFirebase247Loop(code, found.name || code, foundElo);
  }
 
- // 2. HEARTBEAT PRESENCE + POLLING DUEL & CHAT 24 JAM
  function startFirebase247Loop(myCode, myName, myElo){
   if(fbPresenceTimer) clearInterval(fbPresenceTimer);
   if(fbPollTimer) clearInterval(fbPollTimer);
@@ -26714,121 +26868,16 @@ body.member-spectator-3d .stage-wrap{
    fbPut('presence/' + myCode, {
     code: myCode,
     name: myName,
-    elo: myElo || 1200,
+    elo: myElo || 1000,
     ts: Date.now()
    });
   };
   sendPresence();
+  syncFirebase247Once(myCode);
   fbPresenceTimer = setInterval(sendPresence, 8000);
-
-  fbPollTimer = setInterval(async () => {
-   if(!mpAuthenticated || !myCode) return;
-   if(isHostOnlineRecently()) return; // Jika Host PC online, biarkan MQTT/PeerJS utama yang bekerja
-
-   // Update indikator sinyal jadi Cloud 24 Jam
-   try{
-    const pctEl = document.getElementById('mpDashSigPct') || document.getElementById('mpSigPct');
-    if(pctEl) pctEl.textContent = '☁️ Cloud 24J';
-   }catch(e){}
-
-   const vault = await fetchCloudVault(false);
-   const members = (vault && Array.isArray(vault.memberList)) ? vault.memberList : [];
-
-   // A. Presence & Roster untuk Lobby Tantangan
-   const presObj = await fbGet('presence');
-   const now = Date.now();
-   const onlineCodes = new Set();
-   if(presObj && typeof presObj === 'object'){
-    Object.values(presObj).forEach(p => {
-     if(p && p.code && (now - Number(p.ts || 0)) < 25000) onlineCodes.add(String(p.code).toUpperCase());
-    });
-   }
-   if(typeof handleClientDuelSnapshotPush === 'function'){
-    const roster = members.filter(x => Number(x.quota || 0) > 0).map(x => ({
-     code: String(x.code || '').toUpperCase(),
-     name: x.name || x.code,
-     elo: Number(x.elo || 1200),
-     online: onlineCodes.has(String(x.code || '').toUpperCase())
-    }));
-    handleClientDuelSnapshotPush({
-     type: 'duel_snapshot_push',
-     roster,
-     duels: []
-    });
-   }
-
-   // B. Cek Tantangan Masuk
-   const chObj = await fbGet('challenges/' + myCode);
-   if(chObj && typeof chObj === 'object'){
-    Object.entries(chObj).forEach(([cid, ch]) => {
-     if(!ch || ch.status !== 'pending' || fbSeenChallengeIds.has(cid)) return;
-     if((now - Number(ch.ts || 0)) > 120000) return;
-     fbSeenChallengeIds.add(cid);
-     if(typeof handleClientDuelChallengePush === 'function'){
-      handleClientDuelChallengePush({
-       type: 'duel_challenge_push',
-       challengeId: cid,
-       fromCode: ch.fromCode,
-       fromName: ch.fromName,
-       toCode: myCode,
-       minutes: ch.minutes || 5,
-       mode: ch.mode || 'normal'
-      });
-     }
-    });
-   }
-
-   // C. Cek Duel Aktif
-   if(fbActiveDuelId){
-    const duel = await fbGet('duels/' + fbActiveDuelId);
-    if(duel && Number(duel.updatedAt || 0) > fbLastDuelUpdatedAt){
-     fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
-     if(typeof handleClientDuelStateUpdate === 'function'){
-      handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
-     }
-    }
-   } else {
-    // Cek apakah penantang baru saja diterima lawannya
-    const myActive = await fbGet('active_duel_of/' + myCode);
-    if(myActive && myActive.duelId && (now - Number(myActive.ts || 0)) < 600000){
-     fbActiveDuelId = myActive.duelId;
-     const duel = await fbGet('duels/' + fbActiveDuelId);
-     if(duel && duel.status === 'playing'){
-      fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
-      if(typeof handleClientDuelStateUpdate === 'function'){
-       handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
-      }
-     }
-    }
-   }
-
-   // D. Poll Chat 24 Jam
-   const chatObj = await fbGet('chat');
-   if(chatObj && typeof chatObj === 'object'){
-    Object.entries(chatObj).forEach(([id, msg]) => {
-     if(!msg || fbSeenChatIds.has(id)) return;
-     fbSeenChatIds.add(id);
-     const toC = String(msg.toCode || 'ALL').toUpperCase();
-     const fromC = String(msg.fromCode || '').toUpperCase();
-     if(toC === 'ALL' || toC === myCode || fromC === myCode){
-      if(typeof handleClientMemberChatMsg === 'function'){
-       handleClientMemberChatMsg({
-        type: 'member_chat_msg',
-        id,
-        fromCode: fromC,
-        fromName: msg.fromName || fromC,
-        toCode: toC,
-        text: msg.text || '',
-        ts: msg.ts || now
-       });
-      }
-     }
-    });
-   }
-  }, 2200);
+  fbPollTimer = setInterval(() => syncFirebase247Once(myCode), 2200);
  }
 
- // 3. HOOK sendRemotePacket UNTUK ROUTE OTOMATIS KE FIREBASE 24 JAM SAAT PC HOST OFFLINE
  if(typeof window.sendRemotePacket === 'function'){
   const _origSendRemote = window.sendRemotePacket;
   window.sendRemotePacket = function(pkt, allowDuringApply){
@@ -26836,18 +26885,19 @@ body.member-spectator-3d .stage-wrap{
    if(!pkt || typeof pkt !== 'object') return res;
    if(typeof isMemberPortalMode === 'undefined' || !isMemberPortalMode) return res;
 
+   const myC = String((typeof mpMyCode !== 'undefined' && mpMyCode) || pkt.fromCode || '').toUpperCase();
+   const myN = (typeof mpMyName !== 'undefined' && mpMyName) || pkt.fromName || myC || 'Member';
+
    if(pkt.type === 'member_auth'){
-    // Jika 1.8 detik Host tidak membalas, langsung login via Firebase 24 Jam!
     setTimeout(() => {
      if(!mpAuthenticated && mpAuthReqId && mpAuthReqId === pkt.reqId){
       handleFirebase247Auth(pkt);
      }
     }, 1800);
    } else if(pkt.type === 'member_chat_send'){
-    // Selalu simpan chat ke Firebase agar 24 jam aktif
     fbPost('chat', {
-     fromCode: String(pkt.fromCode || mpMemberCode || '').toUpperCase(),
-     fromName: pkt.fromName || mpMemberName || 'Member',
+     fromCode: myC,
+     fromName: myN,
      toCode: String(pkt.toCode || 'ALL').toUpperCase(),
      text: String(pkt.text || '').slice(0, 260),
      ts: Date.now()
@@ -26856,8 +26906,8 @@ body.member-spectator-3d .stage-wrap{
     const toC = String(pkt.toCode || '').toUpperCase();
     const cid = 'ch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
     fbPut('challenges/' + toC + '/' + cid, {
-     fromCode: String(pkt.fromCode || mpMemberCode || '').toUpperCase(),
-     fromName: pkt.fromName || mpMemberName || 'Member',
+     fromCode: myC,
+     fromName: myN,
      toCode: toC,
      minutes: Number(pkt.minutes || 5),
      mode: pkt.mode || 'normal',
@@ -26865,7 +26915,6 @@ body.member-spectator-3d .stage-wrap{
      ts: Date.now()
     });
    } else if(pkt.type === 'duel_challenge_resp' && !isHostOnlineRecently()){
-    const myC = String(mpMemberCode || '').toUpperCase();
     const cid = pkt.challengeId;
     if(pkt.accept && cid){
      fbGet('challenges/' + myC + '/' + cid).then(async ch => {
@@ -26878,7 +26927,7 @@ body.member-spectator-3d .stage-wrap{
        whiteCode: ch.fromCode,
        whiteName: ch.fromName,
        blackCode: myC,
-       blackName: mpMemberName || myC,
+       blackName: myN,
        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
        turn: 'w',
        whiteSeconds: sec,
@@ -26937,7 +26986,6 @@ body.member-spectator-3d .stage-wrap{
     if(!dId) return res;
     fbGet('duels/' + dId).then(async duel => {
      if(!duel || duel.status !== 'playing') return;
-     const myC = String(mpMemberCode || '').toUpperCase();
      duel.status = 'finished';
      duel.winner = (myC === duel.whiteCode) ? 'b' : 'w';
      duel.reason = 'Menyerah';
