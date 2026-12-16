@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="id">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="color-scheme" content="dark">
 <title>Chess Studio — Premium 3D</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
@@ -26307,6 +26307,246 @@ if(typeof syncBroadcastDuelToHost3D === 'function'){
    window.open('https://wa.me/?text=' + encodeURIComponent(_curQrTextPayload), '_blank');
   }
  });
+})();
+</script>
+
+
+<!-- Multi-Device Responsive Adapter (PC, iPhone/iOS, Tablet/iPad, Android) Khusus Portal Member & Tonton Live 3D -->
+<style>
+/* Safe-area & smooth scrolling untuk iPhone (Notch/Dynamic Island), iPad, Android, & PC */
+#memberPortalRoot{
+ padding:max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left))!important;
+ -webkit-overflow-scrolling:touch;
+ overscroll-behavior-y:contain;
+}
+#memberPortalRoot .mp-code-input,
+#memberPortalRoot .mp-chat-input,
+#memberPortalRoot select{
+ font-size:16px!important; /* Cegah auto-zoom paksa di Safari iPhone */
+}
+
+/* 1. LAYAR PC / LAPTOP (>= 1024px) */
+@media (min-width:1024px){
+ #memberPortalRoot{
+  justify-content:center!important;
+  padding:20px 24px!important;
+ }
+ #memberPortalRoot .mp-login-card{
+  width:min(440px, 92vw)!important;
+  padding:28px 26px!important;
+ }
+ #memberPortalRoot .mp-dash-view{
+  width:min(680px, 92vw)!important;
+  gap:14px!important;
+ }
+ #memberPortalRoot .mp-dash-menu{
+  display:grid!important;
+  grid-template-columns:repeat(2, minmax(0, 1fr))!important;
+  gap:10px!important;
+ }
+ #memberPortalRoot .mp-dash-menu .mp-menu-btn.play-primary{
+  grid-column:1 / -1!important;
+ }
+ #memberPortalRoot .mp-board-view,
+ #memberPortalRoot .mp-duel-board-view,
+ #memberPortalRoot .mp-setup-view{
+  width:min(620px, 92vw)!important;
+  gap:10px!important;
+ }
+ #memberPortalRoot .mp-board-frame{
+  width:min(560px, 60dvh, 90vw)!important;
+  max-width:560px!important;
+ }
+ #memberPortalRoot .mp-player-name{font-size:16px!important}
+ #memberPortalRoot .mp-player-clock{font-size:21px!important;padding:4px 16px!important}
+ #memberPortalRoot .mp-match-avatar{width:44px!important;height:44px!important;flex:0 0 44px!important}
+ #memberPortalRoot .mp-duel-lobby-view,
+ #memberPortalRoot .mp-chat-view{
+  width:min(640px, 92vw)!important;
+ }
+ #memberPortalRoot .mp-bracket-view{
+  width:min(1140px, 95vw)!important;
+ }
+}
+
+/* 2. LAYAR TABLET / iPAD (601px - 1023px) */
+@media (min-width:601px) and (max-width:1023px){
+ #memberPortalRoot{
+  justify-content:flex-start!important;
+  padding:max(14px, env(safe-area-inset-top)) 16px max(22px, env(safe-area-inset-bottom))!important;
+ }
+ #memberPortalRoot .mp-dash-view{
+  width:min(580px, 94vw)!important;
+  margin:auto 0!important;
+ }
+ #memberPortalRoot .mp-dash-menu{
+  display:grid!important;
+  grid-template-columns:repeat(2, minmax(0, 1fr))!important;
+  gap:9px!important;
+ }
+ #memberPortalRoot .mp-dash-menu .mp-menu-btn.play-primary{
+  grid-column:1 / -1!important;
+ }
+ #memberPortalRoot .mp-board-view,
+ #memberPortalRoot .mp-duel-board-view,
+ #memberPortalRoot .mp-setup-view{
+  width:min(560px, 94vw)!important;
+  gap:8px!important;
+ }
+ #memberPortalRoot .mp-board-frame{
+  width:min(500px, 56dvh, 90vw)!important;
+  max-width:500px!important;
+ }
+ #memberPortalRoot .mp-duel-lobby-view,
+ #memberPortalRoot .mp-chat-view{
+  width:min(580px, 94vw)!important;
+ }
+ #memberPortalRoot .mp-bracket-view{
+  width:min(96vw, 960px)!important;
+ }
+}
+
+/* 3. LAYAR HP PORTRAIT (iPhone & Android <= 600px) */
+@media (max-width:600px){
+ #memberPortalRoot .mp-login-card,
+ #memberPortalRoot .mp-dash-view,
+ #memberPortalRoot .mp-duel-lobby-view,
+ #memberPortalRoot .mp-chat-view,
+ #memberPortalRoot .mp-bracket-view{
+  width:100%!important;
+  max-width:100%!important;
+ }
+ #memberPortalRoot .mp-board-view,
+ #memberPortalRoot .mp-duel-board-view,
+ #memberPortalRoot .mp-setup-view{
+  width:100%!important;
+  max-width:440px!important;
+  gap:6px!important;
+ }
+ #memberPortalRoot .mp-board-frame{
+  width:min(94vw, 49dvh, 410px)!important;
+  max-width:410px!important;
+ }
+ #memberPortalRoot .mp-chat-view{
+  height:min(86dvh, 660px)!important;
+ }
+}
+
+/* 4. LAYAR HP / TABLET LANDSCAPE (Tinggi Layar Pendek) */
+@media (max-height:540px) and (orientation:landscape){
+ #memberPortalRoot{
+  justify-content:flex-start!important;
+ }
+ #memberPortalRoot .mp-board-frame{
+  width:min(64dvh, 88vw, 380px)!important;
+  max-width:380px!important;
+ }
+}
+
+/* 5. MODE TONTONAN LIVE 3D MEMBER (PC, iPhone, iPad, Android) */
+.mp-spec-bar{
+ top:max(10px, env(safe-area-inset-top))!important;
+ left:max(10px, env(safe-area-inset-left))!important;
+ right:max(10px, env(safe-area-inset-right))!important;
+}
+body.member-spectator-3d{
+ overflow:hidden!important;
+ height:100dvh!important;
+}
+body.member-spectator-3d #app{
+ display:flex!important;
+ flex-direction:column!important;
+ width:100%!important;
+ height:100dvh!important;
+ overflow:hidden!important;
+}
+body.member-spectator-3d .stage-wrap{
+ width:100%!important;
+ height:100dvh!important;
+ min-height:100dvh!important;
+ max-height:100dvh!important;
+}
+
+/* Tontonan Live 3D di HP & Tablet (<= 900px): Susunan Rapi Tanpa Tumpuk dengan Tombol Kembali & Notch iPhone */
+@media (max-width:900px){
+ body.member-spectator-3d .stage-wrap{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:flex-start!important;
+  gap:5px!important;
+  padding:calc(52px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left))!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch;
+ }
+ body.member-spectator-3d .topbar{
+  order:1!important;
+  position:relative!important;
+  top:auto!important;left:auto!important;right:auto!important;
+  width:100%!important;
+  justify-content:center!important;
+ }
+ body.member-spectator-3d .led-sign{
+  order:2!important;
+  position:relative!important;
+  top:auto!important;left:auto!important;transform:none!important;
+  width:100%!important;
+  padding:4px 8px!important;
+ }
+ body.member-spectator-3d .announce-row{
+  order:3!important;
+  position:relative!important;
+  top:auto!important;left:auto!important;transform:none!important;
+  width:100%!important;
+ }
+ body.member-spectator-3d .mvm-hud-card{
+  position:relative!important;
+  top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;
+  width:100%!important;
+  max-width:560px!important;
+ }
+ body.member-spectator-3d .mvm-hud-card.mvm-black{order:4!important}
+ body.member-spectator-3d #stage{
+  order:5!important;
+  position:relative!important;
+  inset:auto!important;
+  width:100%!important;
+  flex:1 1 auto!important;
+  height:min(94vw, 52dvh)!important;
+  min-height:280px!important;
+  max-height:62dvh!important;
+  border-radius:14px!important;
+  overflow:hidden!important;
+  border:1px solid #d9b87944!important;
+ }
+ body.member-spectator-3d .mvm-hud-card.mvm-white{order:6!important}
+ body.member-spectator-3d .game-clock-row{
+  order:3!important;
+  position:relative!important;
+  top:auto!important;left:auto!important;right:auto!important;transform:none!important;
+  width:100%!important;
+ }
+}
+</style>
+<script>
+(function(){
+ let _mpResizeT = null;
+ function refreshSpectator3DLayout(){
+  if(!document.body.classList.contains('member-spectator-3d')) return;
+  clearTimeout(_mpResizeT);
+  _mpResizeT = setTimeout(() => {
+   try{
+    if(typeof resize === 'function') resize();
+    if(typeof updateCamera === 'function') updateCamera();
+    if(typeof positionMvmHudCards === 'function') positionMvmHudCards();
+   }catch(e){}
+  }, 120);
+ }
+ window.addEventListener('resize', refreshSpectator3DLayout, { passive: true });
+ window.addEventListener('orientationchange', () => setTimeout(refreshSpectator3DLayout, 220), { passive: true });
+ if(window.visualViewport){
+  window.visualViewport.addEventListener('resize', refreshSpectator3DLayout, { passive: true });
+ }
 })();
 </script>
 
