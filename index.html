@@ -4692,6 +4692,7 @@ body.member-spectator-3d .host-corner-dock{
  }
 }
 
+
 /* v159: Tombol & Badge Mode Pertandingan 960 (Acak Perwira Baris 1 & 8) */
 .mp-menu-btn.mode960-btn{
  background:linear-gradient(135deg, rgba(14,74,92,.9), rgba(20,30,58,.95))!important;
@@ -10546,6 +10547,9 @@ function setupCameraButtons(){
 // Loop animasi frame (menangani pergerakan langkah, bidak terpental/jatuh, dan rotasi raja)
 function animate(){
  requestAnimationFrame(animate);
+ if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && !document.body.classList.contains('member-spectator-3d')){
+  return;
+ }
  
  const now = performance.now();
  for(let i = activeAnimations.length - 1; i >= 0; i--){
@@ -13081,7 +13085,13 @@ function broadcastHostStateIfNeeded(){
  if(isApplyingRemoteAction || remoteRole !== 'host' || !currentRoomCode) return;
  if(hostSyncTimeout) clearTimeout(hostSyncTimeout);
  hostSyncTimeout = setTimeout(() => {
-  sendRemotePacket(buildFullHostStatePayload(), true);
+  const payload = buildFullHostStatePayload();
+  if(payload){
+   delete payload.whiteAvatar;
+   delete payload.blackAvatar;
+   delete payload.tourneySnapshot;
+  }
+  sendRemotePacket(payload, true);
  }, 15);
 }
 
@@ -13440,8 +13450,10 @@ function handleIncomingRemotePacket(data){
     redoStack = [];
     selected = null;
     legalTargets = [];
-    renderPiecesWithMoveAnimation(mv.from, mv.to, targetPiece, chess.in_checkmate());
-    document.getElementById('status').textContent = `📱 Langkah Remot (${mv.color === 'w' ? 'Putih' : 'Hitam'}): ${mv.san}`;
+    if(!(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && !document.body.classList.contains('member-spectator-3d'))){
+     renderPiecesWithMoveAnimation(mv.from, mv.to, targetPiece, chess.in_checkmate());
+    }
+    const _stElMv = document.getElementById('status'); if(_stElMv) _stElMv.textContent = `📱 Langkah Remot (${mv.color === 'w' ? 'Putih' : 'Hitam'}): ${mv.san}`;
     if(typeof syncActiveTournamentMatchMoves === 'function') syncActiveTournamentMatchMoves();
     if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && typeof applyMemberPortalMovePacket === 'function'){
      applyMemberPortalMovePacket(data, mv);
@@ -17181,7 +17193,6 @@ function handleHostMemberMove(data){
  isApplyingRemoteAction = false;
  completeBoardMove(data.from, data.to, data.promotion || 'q');
  if(typeof savePcLiveState === 'function') savePcLiveState();
- broadcastHostStateIfNeeded();
 }
 
 // Sinkronisasi jam berkala dari Server PC ke Portal Member setiap 1 detik saat jam aktif berjalan
@@ -18615,7 +18626,7 @@ setInterval(() => {
  if(!isMemberPortalMode && remoteRole === 'host' && currentRoomCode && currentChessMode === 'play' && clockStarted && clockActive && !isMatchPaused){
   publishCloudBackupState(false);
  }
-}, 2000);
+}, 10000);
 
 // --- v107: BIND DYNAMIC GIFT PARTICIPANTS (TAMBAH BANYAK + JATAH 2x + HAPUS) ---
 document.getElementById('addGiftSlotBtn')?.addEventListener('click', () => {
@@ -25602,7 +25613,8 @@ document.getElementById('certPrintBtn')?.addEventListener('click', () => {
  const dataUrl = canvas.toDataURL('image/png');
  const win = window.open('', '_blank');
  if(!win){ alert('Izinkan pop-up browser untuk mencetak sertifikat.'); return; }
- win.document.write(`<!doctype html><html><head><title>Cetak Sertifikat</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;display:grid;place-items:center;background:#000}img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body><img src="${dataUrl}" onload="window.print();"></body></html>`);
+ win.document.write(`<!doctype html><html><head><title>Cetak Sertifikat</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;display:grid;place-items:center;background:#000}img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body><img src="${dataUrl}" onload="window.print();">
+</body></html>`);
  win.document.close();
 });
 
@@ -26020,6 +26032,9 @@ if(typeof renderTourneyBracket === 'function'){
 if(typeof syncBroadcastDuelToHost3D === 'function'){
  const _v159OrigSyncBroadcast3D = syncBroadcastDuelToHost3D;
  syncBroadcastDuelToHost3D = function(duel, mv, clockOnly){
+  if(!duel || typeof hostBroadcastDuelId === 'undefined' || hostBroadcastDuelId !== duel.id){
+   return;
+  }
   const r = _v159OrigSyncBroadcast3D.apply(this, arguments);
   if(duel && !clockOnly && duel.fen){
    try{
