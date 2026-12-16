@@ -20178,13 +20178,14 @@ let localCloudVaultUpdatedAt = Number(localStorage.getItem(CLOUD_VAULT_UPDATED_K
 let lastAppliedCloudVaultTs = 0;
 let cloudVaultPublishTimer = null;
 
+const DEFAULT_FIREBASE_CLOUD_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
 function getSavedFirebaseCloudUrl(){
  try{
-  let u = String(localStorage.getItem(FIREBASE_CLOUD_URL_KEY) || '').trim();
-  if(!u) return '';
+  let u = String(localStorage.getItem(FIREBASE_CLOUD_URL_KEY) || DEFAULT_FIREBASE_CLOUD_URL).trim();
+  if(!u) u = DEFAULT_FIREBASE_CLOUD_URL;
   if(!/^https?:\/\//i.test(u)) u = 'https://' + u;
   return u.replace(/\/+$/, '');
- }catch(e){ return ''; }
+ }catch(e){ return DEFAULT_FIREBASE_CLOUD_URL; }
 }
 
 function updateCloudSyncStatusBadge(statusText, detailText){
