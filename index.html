@@ -6261,8 +6261,8 @@ body.member-spectator-3d .host-corner-dock{
     <button type="button" class="mp-emote-btn" data-demote="🫡" data-dlabel="Siap komandan!" title="Siap">🫡</button>
    </div>
    <div class="mp-duel-sfx-row">
-    <button type="button" class="mp-sfx-btn hiihuu" id="mpDuelSfxHiiHuu">🗣️ Kirim Suara: HiiHuu!</button>
-    <button type="button" class="mp-sfx-btn josjis" id="mpDuelSfxJosJis">⚡ Kirim Suara: JosJis!</button>
+    <button type="button" class="mp-sfx-btn hiihuu" id="mpDuelSfxHiiHuu">🗣️ Suara: HiiHuu</button>
+    <button type="button" class="mp-sfx-btn josjis" id="mpDuelSfxJosJis">⚡ Suara: JosJis</button>
    </div>
   </div>
   <div class="mp-win-overlay" id="mpDuelWinOverlay" hidden>
@@ -21021,6 +21021,7 @@ updateHostLiveDuelsBadge();
 let mpDuelSnapshot = { members: [], incoming: [], outgoing: [], activeDuel: null };
 let mpDuelSelectedMin = 5;
 let mpCurrentDuel = null;
+const mpClosedDuelIds = new Set();
 let mpDuelChess = (typeof Chess === 'function') ? new Chess() : null;
 let mpDuelSelectedSq = null;
 let mpDuelLegalTargets = [];
@@ -21156,7 +21157,13 @@ function handleClientDuelStateUpdate(data){
  mpDuelLegalTargets = [];
  mpDuelPendingPromo = null;
 
- // Otomatis buka papan duel saat duel baru dimulai!
+ // Otomatis buka papan duel saat duel baru dimulai (kecuali duel yg sudah ditutup/menyerah)!
+ if(mpClosedDuelIds.has(d.id)){
+  if(mpActiveSubView === 'duel_board' && d.status === 'finished'){
+   renderMemberDuelBoardUI();
+  }
+  return;
+ }
  if(!wasActive && d.status === 'playing'){
   showMemberPortalSubView('duel_board');
  } else if(mpActiveSubView === 'duel_board'){
@@ -21362,7 +21369,7 @@ handleClientMemberPong = function(data){
  if(data.duelSnapshot){
   mpDuelSnapshot = data.duelSnapshot;
   renderMemberIncomingDuelBanner();
-  if(mpDuelSnapshot.activeDuel){
+  if(mpDuelSnapshot.activeDuel && !mpClosedDuelIds.has(mpDuelSnapshot.activeDuel.id)){
    if(!mpCurrentDuel || mpCurrentDuel.id !== mpDuelSnapshot.activeDuel.id){
     handleClientDuelStateUpdate({ duel: mpDuelSnapshot.activeDuel });
    } else {
@@ -21393,6 +21400,7 @@ document.getElementById('mpDuelLobbyBackBtn')?.addEventListener('click', () => s
 document.getElementById('mpResumeActiveDuelBtn')?.addEventListener('click', () => showMemberPortalSubView('duel_board'));
 document.getElementById('mpDuelBoardBackBtn')?.addEventListener('click', () => showMemberPortalSubView('dashboard'));
 document.getElementById('mpDuelWinCloseBtn')?.addEventListener('click', () => {
+ if(mpCurrentDuel && mpCurrentDuel.id) mpClosedDuelIds.add(mpCurrentDuel.id);
  mpCurrentDuel = null;
  showMemberPortalSubView('duel_lobby');
 });
@@ -21424,7 +21432,13 @@ document.getElementById('mpDuelPromoCancel')?.addEventListener('click', () => {
 document.getElementById('mpDuelResignBtn')?.addEventListener('click', () => {
  if(!mpCurrentDuel || mpCurrentDuel.status !== 'playing') return;
  if(!confirm('Yakin ingin MENYERAH dari duel ini?')) return;
- sendRemotePacket({ type: 'duel_resign', duelId: mpCurrentDuel.id, memberCode: mpMyCode }, true);
+ const _resignDuelId = mpCurrentDuel.id;
+ mpClosedDuelIds.add(_resignDuelId);
+ mpCurrentDuel.status = 'finished';
+ sendRemotePacket({ type: 'duel_resign', duelId: _resignDuelId, memberCode: mpMyCode }, true);
+ setTimeout(() => {
+  sendRemotePacket({ type: 'duel_resign', duelId: _resignDuelId, memberCode: mpMyCode }, true);
+ }, 600);
 });
 
 
@@ -23465,55 +23479,11 @@ function speakFunIndo(phrase, pitch, rate){
 function playDuelReactionSound(kind){
  const ctx = getDuelSfxAudioCtx();
  if(kind === 'hiihuu'){
-  // Suara "HiiHuu!" ceria: efek slide whistle naik ("Hiii-") lalu turun-naik ("-Huuu!") + suara TTS Indonesia
-  speakFunIndo('Hii huuu!', 1.38, 1.06);
-  if(ctx){
-   const now = ctx.currentTime;
-   // Suku kata 1: "Hii" (naik cepat)
-   const o1 = ctx.createOscillator(), g1 = ctx.createGain();
-   o1.type = 'triangle';
-   o1.frequency.setValueAtTime(520, now);
-   o1.frequency.exponentialRampToValueAtTime(1040, now + 0.16);
-   g1.gain.setValueAtTime(0.001, now);
-   g1.gain.linearRampToValueAtTime(0.22, now + 0.03);
-   g1.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
-   o1.connect(g1); g1.connect(ctx.destination);
-   o1.start(now); o1.stop(now + 0.22);
-
-   // Suku kata 2: "Huuu!" (turun lembut lalu memantul)
-   const o2 = ctx.createOscillator(), g2 = ctx.createGain();
-   o2.type = 'sine';
-   o2.frequency.setValueAtTime(920, now + 0.22);
-   o2.frequency.exponentialRampToValueAtTime(480, now + 0.44);
-   o2.frequency.exponentialRampToValueAtTime(660, now + 0.56);
-   g2.gain.setValueAtTime(0.001, now + 0.22);
-   g2.gain.linearRampToValueAtTime(0.24, now + 0.26);
-   g2.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
-   o2.connect(g2); g2.connect(ctx.destination);
-   o2.start(now + 0.22); o2.stop(now + 0.60);
-  }
+  // Murni suara ucapan "Hii huu" saja tanpa efek peluit/tambahan lain
+  speakFunIndo('Hi hu', 1.18, 1.0);
  } else if(kind === 'josjis'){
-  // Suara "JosJis!" enerjik: dua hentakan punchy + kilau nada naik + suara TTS Indonesia
-  speakFunIndo('Jos jis!', 1.18, 1.16);
-  if(ctx){
-   const now = ctx.currentTime;
-   const notes = [
-    { t: 0.00, f1: 360, f2: 680, dur: 0.13, type: 'sawtooth', vol: 0.14 },
-    { t: 0.16, f1: 520, f2: 1180, dur: 0.22, type: 'triangle', vol: 0.22 },
-    { t: 0.26, f1: 1046, f2: 1568, dur: 0.18, type: 'sine', vol: 0.16 }
-   ];
-   notes.forEach(n => {
-    const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = n.type;
-    o.frequency.setValueAtTime(n.f1, now + n.t);
-    o.frequency.exponentialRampToValueAtTime(n.f2, now + n.t + n.dur);
-    g.gain.setValueAtTime(0.001, now + n.t);
-    g.gain.linearRampToValueAtTime(n.vol, now + n.t + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.dur);
-    o.connect(g); g.connect(ctx.destination);
-    o.start(now + n.t); o.stop(now + n.t + n.dur + 0.02);
-   });
-  }
+  // Murni suara ucapan "Jos jis" saja tanpa efek nada/tambahan lain
+  speakFunIndo('Jos jis', 1.08, 1.05);
  } else {
   // Efek pop lembut untuk emot biasa
   if(ctx){
@@ -23535,7 +23505,7 @@ function showDuelFxBubble(senderName, kind, emoji, label, posClass){
  const el = document.createElement('div');
  el.className = `duel-fx-bubble ${posClass || 'pos-center'} kind-${kind || 'emote'}`;
  const icon = kind === 'hiihuu' ? '🗣️' : (kind === 'josjis' ? '⚡' : (emoji || '😄'));
- const mainText = kind === 'hiihuu' ? 'HIIHUU!! 🎶' : (kind === 'josjis' ? 'JOSJIS!! 🔥' : (label || ''));
+ const mainText = kind === 'hiihuu' ? 'HiiHuu' : (kind === 'josjis' ? 'JosJis' : (label || ''));
  el.innerHTML = `
   <span class="duel-fx-emoji">${escapeHtmlMember(icon)}</span>
   <span class="duel-fx-text">
@@ -23630,10 +23600,10 @@ document.querySelectorAll('#mpDuelReactBar .mp-emote-btn').forEach(btn => {
  });
 });
 document.getElementById('mpDuelSfxHiiHuu')?.addEventListener('click', () => {
- sendClientDuelReaction('hiihuu', '🗣️', 'HIIHUU!!');
+ sendClientDuelReaction('hiihuu', '🗣️', 'HiiHuu');
 });
 document.getElementById('mpDuelSfxJosJis')?.addEventListener('click', () => {
- sendClientDuelReaction('josjis', '⚡', 'JOSJIS!!');
+ sendClientDuelReaction('josjis', '⚡', 'JosJis');
 });
 
 
