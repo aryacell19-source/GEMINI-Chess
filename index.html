@@ -20586,7 +20586,9 @@ function handleHostDuelChallengeReq(data){
  if(busyFrom){ sendDuelErrorToMember(fromCode, 'Anda masih memiliki duel yang sedang berlangsung.'); return; }
  if(busyTo){ sendDuelErrorToMember(fromCode, `${mTo.name} sedang bertanding dengan member lain.`); return; }
 
- // Hindari duplikat tantangan
+ // Hindari duplikat tantangan (abaikan jika tantangan sama baru dikirim < 3 detik lalu)
+ const _dupCh = hostPendingChallenges.find(ch => ch.fromCode === fromCode && ch.toCode === toCode && (Date.now() - (ch.createdAt || 0)) < 3000);
+ if(_dupCh) return;
  hostPendingChallenges = hostPendingChallenges.filter(ch => !(ch.fromCode === fromCode && ch.toCode === toCode));
  const newCh = {
   id: 'ch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
@@ -21022,6 +21024,7 @@ let mpDuelSnapshot = { members: [], incoming: [], outgoing: [], activeDuel: null
 let mpDuelSelectedMin = 5;
 let mpCurrentDuel = null;
 const mpClosedDuelIds = new Set();
+let mpLastLocalDuelMoveAt = 0;
 let mpDuelChess = (typeof Chess === 'function') ? new Chess() : null;
 let mpDuelSelectedSq = null;
 let mpDuelLegalTargets = [];
@@ -21036,10 +21039,8 @@ function renderMemberIncomingDuelBanner(){
   bar.hidden = true;
   return;
  }
- const ch = inc[0];
- bar.dataset.chId = ch.id;
- txt.innerHTML = `⚔️ <b>${escapeHtmlMember(ch.fromName)}</b> menantang Anda duel <b>${ch.minutes} Menit</b>! (Potong jatah -1 jika diterima)`;
- bar.hidden = false;
+ // Gunakan 1 popup global saja agar tantangan masuk tidak muncul 2 kali
+ bar.hidden = true;
 }
 
 function renderMemberDuelLobbyUI(){
@@ -21097,7 +21098,12 @@ function renderMemberDuelLobbyUI(){
     ${isPending ? '⏳ Menunggu...' : (m.busy ? '⚔️ Sibuk' : '⚔️ Tantang (-1)')}
    </button>
   `;
-  row.querySelector('button').addEventListener('click', () => {
+  const _chBtn = row.querySelector('button');
+  _chBtn.addEventListener('click', () => {
+   if(_chBtn.disabled) return;
+   _chBtn.disabled = true;
+   _chBtn.classList.add('pending');
+   _chBtn.textContent = '⏳ Menunggu...';
    const is960Now = Boolean(typeof mpDuelMode960 !== 'undefined' && mpDuelMode960);
    const msgEl = document.getElementById('mpDuelLobbyMsg');
    if(msgEl) msgEl.textContent = is960Now
@@ -21141,9 +21147,19 @@ function handleClientDuelStateUpdate(data){
  if(d.whiteCode !== mpMyCode && d.blackCode !== mpMyCode) return;
 
  const wasActive = Boolean(mpCurrentDuel && mpCurrentDuel.id === d.id);
+ const incomingPly = Array.isArray(d.moves) ? d.moves.length : 0;
+ const localPly = (wasActive && mpDuelChess) ? mpDuelChess.history().length : -1;
+ // Tolak paket lama/usang agar langkah bidak tidak bolak-balik!
+ if(wasActive && d.status === 'playing' && localPly > incomingPly && (Date.now() - mpLastLocalDuelMoveAt) < 4000){
+  mpCurrentDuel.whiteSec = d.whiteSec;
+  mpCurrentDuel.blackSec = d.blackSec;
+  if(mpActiveSubView === 'duel_board') paintMemberDuelClocksAndNames();
+  return;
+ }
+ const samePosition = Boolean(wasActive && mpDuelChess && d.fen && mpDuelChess.fen().split(' ')[0] === d.fen.split(' ')[0] && d.status === (mpCurrentDuel && mpCurrentDuel.status));
  mpCurrentDuel = d;
 
- if(mpDuelChess){
+ if(mpDuelChess && !samePosition){
   let _cdOk = false;
   if(d.pgn){
    try{
@@ -21153,9 +21169,14 @@ function handleClientDuelStateUpdate(data){
   }
   if(!_cdOk && d.fen){ try{ mpDuelChess.load(d.fen); }catch(e2){} }
  }
- mpDuelSelectedSq = null;
- mpDuelLegalTargets = [];
- mpDuelPendingPromo = null;
+ if(!samePosition){
+  mpDuelSelectedSq = null;
+  mpDuelLegalTargets = [];
+  mpDuelPendingPromo = null;
+ } else if(mpActiveSubView === 'duel_board'){
+  paintMemberDuelClocksAndNames();
+  return;
+ }
 
  // Otomatis buka papan duel saat duel baru dimulai (kecuali duel yg sudah ditutup/menyerah)!
  if(mpClosedDuelIds.has(d.id)){
@@ -21350,6 +21371,7 @@ function sendMemberDuelMove(fromSq, toSq, promo){
  if(pb) pb.hidden = true;
  renderMemberDuelBoardUI();
 
+ mpLastLocalDuelMoveAt = Date.now();
  sendRemotePacket({
   type: 'duel_move',
   duelId: mpCurrentDuel.id,
