@@ -17701,14 +17701,18 @@ function sendMemberPortalMove(fromSq, toSq, promo){
  paintMemberPortalPlayersAndClocks();
  renderMemberPortalBoard();
 
- sendRemotePacket({
+ const _mmPkt = {
   type: 'member_move',
   memberCode: mpMyCode,
   side: mpMySide,
   from: fromSq,
   to: toSq,
   promotion: promo || 'q'
- }, true);
+ };
+ sendRemotePacket(_mmPkt, true);
+ setTimeout(() => {
+  if(mpAuthenticated && !mpResigned) sendRemotePacket(Object.assign({}, _mmPkt), true);
+ }, 1200);
 }
 
 // --- v95: TOMBOL MENYERAH & BAR SINYAL SERVER (0-100%) DI MODE PEMAIN ---
@@ -21025,6 +21029,8 @@ let mpDuelSelectedMin = 5;
 let mpCurrentDuel = null;
 const mpClosedDuelIds = new Set();
 let mpLastLocalDuelMoveAt = 0;
+let mpPendingDuelMoveTimer = null;
+let mpPendingDuelMovePly = 0;
 let mpDuelChess = (typeof Chess === 'function') ? new Chess() : null;
 let mpDuelSelectedSq = null;
 let mpDuelLegalTargets = [];
@@ -21147,8 +21153,13 @@ function handleClientDuelStateUpdate(data){
  if(d.whiteCode !== mpMyCode && d.blackCode !== mpMyCode) return;
 
  const wasActive = Boolean(mpCurrentDuel && mpCurrentDuel.id === d.id);
- const incomingPly = Array.isArray(d.moves) ? d.moves.length : 0;
- const localPly = (wasActive && mpDuelChess) ? mpDuelChess.history().length : -1;
+ const incomingPly = Number(d.moveCount) || 0;
+ const localPly = (wasActive && mpCurrentDuel) ? (Number(mpCurrentDuel.moveCount) || 0) : -1;
+ // Hentikan retry kirim langkah jika Host sudah mengonfirmasi langkah ini atau lebih baru
+ if(incomingPly >= mpPendingDuelMovePly && mpPendingDuelMoveTimer){
+  clearInterval(mpPendingDuelMoveTimer);
+  mpPendingDuelMoveTimer = null;
+ }
  // Tolak paket lama/usang agar langkah bidak tidak bolak-balik!
  if(wasActive && d.status === 'playing' && localPly > incomingPly && (Date.now() - mpLastLocalDuelMoveAt) < 4000){
   mpCurrentDuel.whiteSec = d.whiteSec;
@@ -21372,14 +21383,28 @@ function sendMemberDuelMove(fromSq, toSq, promo){
  renderMemberDuelBoardUI();
 
  mpLastLocalDuelMoveAt = Date.now();
- sendRemotePacket({
+ const _duelMovePkt = {
   type: 'duel_move',
   duelId: mpCurrentDuel.id,
   memberCode: mpMyCode,
   from: fromSq,
   to: toSq,
   promotion: promo || 'q'
- }, true);
+ };
+ sendRemotePacket(_duelMovePkt, true);
+ // Retry otomatis maks 3x tiap 1.2 detik jika Host belum konfirmasi (anti-hilang di jaringan HP!)
+ mpPendingDuelMovePly = Number(mpCurrentDuel.moveCount) || 0;
+ if(mpPendingDuelMoveTimer){ clearInterval(mpPendingDuelMoveTimer); mpPendingDuelMoveTimer = null; }
+ let _retryLeft = 3;
+ mpPendingDuelMoveTimer = setInterval(() => {
+  if(!mpAuthenticated || !mpCurrentDuel || mpCurrentDuel.id !== _duelMovePkt.duelId || _retryLeft <= 0){
+   clearInterval(mpPendingDuelMoveTimer);
+   mpPendingDuelMoveTimer = null;
+   return;
+  }
+  _retryLeft--;
+  sendRemotePacket(Object.assign({}, _duelMovePkt), true);
+ }, 1200);
 }
 
 // Hook handleClientMemberPong -> perbarui daftar member online, tantangan masuk, & status duel
@@ -21392,12 +21417,15 @@ handleClientMemberPong = function(data){
   mpDuelSnapshot = data.duelSnapshot;
   renderMemberIncomingDuelBanner();
   if(mpDuelSnapshot.activeDuel && !mpClosedDuelIds.has(mpDuelSnapshot.activeDuel.id)){
-   if(!mpCurrentDuel || mpCurrentDuel.id !== mpDuelSnapshot.activeDuel.id){
-    handleClientDuelStateUpdate({ duel: mpDuelSnapshot.activeDuel });
+   const _snapD = mpDuelSnapshot.activeDuel;
+   const _snapPly = Number(_snapD.moveCount) || 0;
+   const _curPly = mpCurrentDuel ? (Number(mpCurrentDuel.moveCount) || 0) : -1;
+   if(!mpCurrentDuel || mpCurrentDuel.id !== _snapD.id || _snapPly > _curPly || _snapD.status !== mpCurrentDuel.status){
+    handleClientDuelStateUpdate({ duel: _snapD });
    } else {
     // Sinkronkan jam duel ringan
-    mpCurrentDuel.whiteSec = mpDuelSnapshot.activeDuel.whiteSec;
-    mpCurrentDuel.blackSec = mpDuelSnapshot.activeDuel.blackSec;
+    mpCurrentDuel.whiteSec = _snapD.whiteSec;
+    mpCurrentDuel.blackSec = _snapD.blackSec;
     if(mpActiveSubView === 'duel_board') paintMemberDuelClocksAndNames();
    }
   }
