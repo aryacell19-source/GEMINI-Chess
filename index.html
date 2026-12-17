@@ -21208,6 +21208,7 @@ function handleClientDuelStateUpdate(data){
  }
 
  if(mpDuelChess && !samePosition){
+  const _prevPiecesCount = wasActive ? mpDuelChess.fen().split(' ')[0].replace(/[^a-zA-Z]/g, '').length : -1;
   let _cdOk = false;
   if(d.pgn){
    try{
@@ -21216,6 +21217,11 @@ function handleClientDuelStateUpdate(data){
    }catch(e){ _cdOk = false; }
   }
   if(!_cdOk && d.fen){ try{ mpDuelChess.load(d.fen); }catch(e2){} }
+  if(wasActive && incomingPly > localPly && typeof playChessMoveSound === 'function'){
+   const _newPiecesCount = mpDuelChess.fen().split(' ')[0].replace(/[^a-zA-Z]/g, '').length;
+   const _wasCap = (_prevPiecesCount > 0 && _newPiecesCount < _prevPiecesCount);
+   playChessMoveSound(_wasCap, Boolean(mpDuelChess.in_check()));
+  }
  }
  if(!samePosition){
   mpDuelSelectedSq = null;
@@ -22015,43 +22021,61 @@ window.finishMemberMatchAndFindNew = function(skipConfirm){
  });
 })();
 
-// NADA LANGKAH BIDAK (WEB AUDIO API)
+// NADA LANGKAH BIDAK (WEB AUDIO API - v170 AUTO-UNLOCK HP + SUARA JELAS)
 let _chessAudioCtx = null;
-function playChessMoveSound(isCapture, isCheck){
+function unlockChessAudioCtx(){
  try{
   const AC = window.AudioContext || window.webkitAudioContext;
-  if(!AC) return;
+  if(!AC) return null;
   if(!_chessAudioCtx) _chessAudioCtx = new AC();
-  if(_chessAudioCtx.state === 'suspended') _chessAudioCtx.resume();
-  const ctx = _chessAudioCtx;
-  const now = ctx.currentTime;
+  if(_chessAudioCtx.state === 'suspended') _chessAudioCtx.resume().catch(() => {});
+  return _chessAudioCtx;
+ }catch(e){ return null; }
+}
+['pointerdown','touchstart','click'].forEach(ev => {
+ document.addEventListener(ev, () => { unlockChessAudioCtx(); }, { passive: true, capture: true });
+});
 
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.type = isCapture ? 'triangle' : 'sine';
-  osc.frequency.setValueAtTime(isCapture ? 240 : 380, now);
-  osc.frequency.exponentialRampToValueAtTime(isCapture ? 95 : 150, now + 0.085);
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(isCapture ? 0.28 : 0.20, now + 0.008);
-  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.095);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + 0.11);
+function playChessMoveSound(isCapture, isCheck){
+ try{
+  const ctx = unlockChessAudioCtx();
+  if(!ctx) return;
+  const triggerTone = () => {
+   try{
+    const now = ctx.currentTime + 0.005;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = isCapture ? 'triangle' : 'sine';
+    osc.frequency.setValueAtTime(isCapture ? 260 : 420, now);
+    osc.frequency.exponentialRampToValueAtTime(isCapture ? 95 : 145, now + 0.09);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.exponentialRampToValueAtTime(isCapture ? 0.36 : 0.28, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.12);
 
-  if(isCheck){
-   const osc2 = ctx.createOscillator();
-   const gain2 = ctx.createGain();
-   osc2.type = 'sine';
-   osc2.frequency.setValueAtTime(740, now + 0.06);
-   osc2.frequency.exponentialRampToValueAtTime(980, now + 0.19);
-   gain2.gain.setValueAtTime(0.001, now + 0.06);
-   gain2.gain.exponentialRampToValueAtTime(0.16, now + 0.08);
-   gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-   osc2.connect(gain2);
-   gain2.connect(ctx.destination);
-   osc2.start(now + 0.06);
-   osc2.stop(now + 0.23);
+    if(isCheck){
+     const osc2 = ctx.createOscillator();
+     const gain2 = ctx.createGain();
+     osc2.type = 'sine';
+     osc2.frequency.setValueAtTime(760, now + 0.06);
+     osc2.frequency.exponentialRampToValueAtTime(1020, now + 0.19);
+     gain2.gain.setValueAtTime(0.001, now + 0.06);
+     gain2.gain.exponentialRampToValueAtTime(0.22, now + 0.08);
+     gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+     osc2.connect(gain2);
+     gain2.connect(ctx.destination);
+     osc2.start(now + 0.06);
+     osc2.stop(now + 0.24);
+    }
+   }catch(e2){}
+  };
+  if(ctx.state === 'suspended'){
+   ctx.resume().then(triggerTone).catch(triggerTone);
+  } else {
+   triggerTone();
   }
  }catch(e){}
 }
@@ -24182,6 +24206,22 @@ function getSecretMissingPieces(placements){
  return missing;
 }
 
+function getSecretSquareColorParity(sq){
+ if(!sq || sq.length < 2) return 0;
+ return ((sq.charCodeAt(0) - 97) + Number(sq[1])) % 2;
+}
+
+function hasSecretBishopColorConflict(placements, targetSq){
+ const targetParity = getSecretSquareColorParity(targetSq);
+ return Object.entries(placements || {}).some(([s, pt]) => s !== targetSq && pt === 'b' && getSecretSquareColorParity(s) === targetParity);
+}
+
+function areSecretBishopsOppositeColors(placements){
+ const bSqs = Object.entries(placements || {}).filter(([, pt]) => pt === 'b').map(([s]) => s);
+ if(bSqs.length < 2) return true;
+ return getSecretSquareColorParity(bSqs[0]) !== getSecretSquareColorParity(bSqs[1]);
+}
+
 function generateAutoFillSecretPlacements(side, existing){
  const map = Object.assign({}, existing || {});
  const files = ['a','b','c','d','e','f','g','h'];
@@ -24195,7 +24235,11 @@ function generateAutoFillSecretPlacements(side, existing){
   const item = missing.find(x => x.type === t);
   if(!item) return;
   for(let i = 0; i < item.count; i++){
-   const cands = allSqs.filter(sq => !map[sq] && isSecretSquareAllowed(side, sq, t));
+   let cands = allSqs.filter(sq => !map[sq] && isSecretSquareAllowed(side, sq, t));
+   if(t === 'b'){
+    const oppCands = cands.filter(sq => !hasSecretBishopColorConflict(map, sq));
+    if(oppCands.length) cands = oppCands;
+   }
    if(!cands.length) break;
    const pick = cands[Math.floor(Math.random() * cands.length)];
    map[pick] = t;
@@ -25011,6 +25055,10 @@ function handleMemberSetupSquareClick(sq, isMyZone){
   }
   return;
  }
+ if(t === 'b' && hasSecretBishopColorConflict(mpMySecretPlacements, sq)){
+  showMemberSetupWarn('⚠️ Kedua Peluncur (Gajah) wajib diletakkan di 2 petak warna BERBEDA (1 petak terang & 1 petak gelap)!', false);
+  return;
+ }
 
  mpMySecretPlacements[sq] = t;
  showMemberSetupWarn('', false);
@@ -25136,6 +25184,10 @@ document.getElementById('mpSetupReadyBtn')?.addEventListener('click', () => {
  if(missing.length > 0){
   const listTxt = missing.map(x => `${x.count} ${x.name}`).join(', ');
   showMemberSetupWarn(`⚠️ Bidak belum lengkap! Masih kurang dipasang: ${listTxt}.`, false);
+  return;
+ }
+ if(typeof areSecretBishopsOppositeColors === 'function' && !areSecretBishopsOppositeColors(mpMySecretPlacements)){
+  showMemberSetupWarn('⚠️ Kedua Peluncur (Gajah) berada di petak warna sama! Pindahkan salah satu ke petak warna berbeda.', false);
   return;
  }
  mpMySecretLocked = true;
@@ -26770,6 +26822,19 @@ body.member-spectator-3d .stage-wrap{
   if(typeof handleClientDuelStateUpdate === 'function'){
    handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
   }
+  if(duel.quotaDeducted && duel.moveCount === 1){
+   cloudVaultFetchedAt = 0;
+   fetchCloudVault(true).then(v => {
+    if(!v || !Array.isArray(v.memberList) || !myCode) return;
+    const meNow = v.memberList.find(x => String(x.code || '').trim().toUpperCase() === myCode);
+    if(meNow){
+     const qNew = getMemberQuotaNum(meNow);
+     if(typeof mpMyQuota !== 'undefined') mpMyQuota = qNew;
+     const qEl = document.getElementById('mpDashQuota');
+     if(qEl) qEl.textContent = `${qNew}x`;
+    }
+   });
+  }
   if(duel.status !== 'playing'){
    closeDuelStream();
    fbActiveDuelId = '';
@@ -27403,6 +27468,53 @@ body.member-spectator-3d .stage-wrap{
     payload.pgn = '';
     payload.updatedAt = Date.now();
     delete payload._timeoutSent;
+
+    // v170: Potong slot bermain (-1x) kedua member di Cloud Vault pada langkah pertama duel!
+    const needDeduct = (!payload.quotaDeducted && (Number(payload.moveCount) || 0) >= 1);
+    if(needDeduct){
+     payload.quotaDeducted = true;
+     mpCurrentDuel.quotaDeducted = true;
+     (async () => {
+      try{
+       const already = await fbGet('quota_deducted/' + dId);
+       if(already) return;
+       await fbPut('quota_deducted/' + dId, { ts: Date.now(), whiteCode: payload.whiteCode, blackCode: payload.blackCode });
+       const vault = await fetchCloudVault(true);
+       if(!vault || !Array.isArray(vault.memberList)) return;
+       const wC = String(payload.whiteCode || '').trim().toUpperCase();
+       const bC = String(payload.blackCode || '').trim().toUpperCase();
+       let changed = false;
+       vault.memberList.forEach(m => {
+        const mc = String(m.code || '').trim().toUpperCase();
+        if(mc === wC || mc === bC){
+         const curQ = getMemberQuotaNum(m);
+         m.quota = Math.max(0, curQ - 1);
+         if(m.remaining !== undefined) m.remaining = m.quota;
+         m.played = (Number(m.played) || 0) + 1;
+         changed = true;
+        }
+       });
+       if(changed){
+        vault.savedAt = Date.now();
+        await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, {
+         method: 'PUT',
+         headers: { 'Content-Type': 'application/json' },
+         body: JSON.stringify(vault)
+        });
+        cloudVaultCache = vault;
+        cloudVaultFetchedAt = Date.now();
+        const meNow = vault.memberList.find(x => String(x.code || '').trim().toUpperCase() === myC);
+        if(meNow){
+         const qNew = getMemberQuotaNum(meNow);
+         if(typeof mpMyQuota !== 'undefined') mpMyQuota = qNew;
+         const qEl = document.getElementById('mpDashQuota');
+         if(qEl) qEl.textContent = `${qNew}x`;
+        }
+       }
+      }catch(e){}
+     })();
+    }
+
     fbLastDuelRev = Math.max(fbLastDuelRev, Number(payload.rev) || 0);
     // Hentikan retry timer begitu kita kirim langsung ke Firebase
     if(typeof mpPendingDuelMoveTimer !== 'undefined' && mpPendingDuelMoveTimer){
