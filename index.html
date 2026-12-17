@@ -6423,7 +6423,7 @@ function updateClock(){const el=document.getElementById('liveClock');if(el)el.te
 updateClock();setInterval(updateClock,1000);
 let baseClockSeconds=300,clockIncrementSeconds=0,whiteSeconds=300,blackSeconds=300,clockStarted=false,clockActive=true,lastClockTick=Date.now(),clockTimer=null,hostClockEpoch=1,lastAppliedClockSentAt=0,lastAppliedClockEpoch=0;
 function applyClockIncrementForSide(side){if(!clockIncrementSeconds||clockIncrementSeconds<=0)return;if(currentChessMode!=='play')return;if(side==='w')whiteSeconds+=clockIncrementSeconds;else if(side==='b')blackSeconds+=clockIncrementSeconds;paintGameClocks();if(typeof syncMemberVsMemberHudUI==='function')syncMemberVsMemberHudUI();}
-function fmtClock(sec){sec=Math.max(0,Math.ceil(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
+function fmtClock(sec){sec=Number(sec);if(!Number.isFinite(sec))sec=0;sec=Math.max(0,Math.ceil(sec));return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(sec%60).padStart(2,'0')}
 function paintGameClocks(){const w=document.getElementById('whiteClock'),b=document.getElementById('blackClock'),wb=document.getElementById('whiteClockBox'),bb=document.getElementById('blackClockBox');if(!w||!b)return;w.textContent=fmtClock(whiteSeconds);b.textContent=fmtClock(blackSeconds);wb.classList.toggle('active',clockStarted&&clockActive&&chess.turn()==='w'&&whiteSeconds>0);bb.classList.toggle('active',clockStarted&&clockActive&&chess.turn()==='b'&&blackSeconds>0);const rw=document.getElementById('r2dWhiteClock'),rb=document.getElementById('r2dBlackClock'),rwp=document.getElementById('r2dWhiteClockPill'),rbp=document.getElementById('r2dBlackClockPill');if(rw)rw.textContent=w.textContent;if(rb)rb.textContent=b.textContent;if(rwp)rwp.classList.toggle('active',clockStarted&&clockActive&&chess.turn()==='w'&&whiteSeconds>0);if(rbp)rbp.classList.toggle('active',clockStarted&&clockActive&&chess.turn()==='b'&&blackSeconds>0);}
 function resetGameClocks(){hostClockEpoch++;whiteSeconds=blackSeconds=baseClockSeconds;clockStarted=false;clockActive=true;lastClockTick=Date.now();paintGameClocks();}
 function tickGameClock(){const now=Date.now();if(clockStarted&&clockActive&&!(typeof isMatchPaused!=='undefined'&&isMatchPaused)&&!(typeof mpServerDropPaused!=='undefined'&&mpServerDropPaused)){const elapsed=(now-lastClockTick)/1000;if(chess.turn()==='w')whiteSeconds-=elapsed;else blackSeconds-=elapsed;if(whiteSeconds<=0||blackSeconds<=0){whiteSeconds=Math.max(0,whiteSeconds);blackSeconds=Math.max(0,blackSeconds);clockActive=false;document.getElementById('status').textContent=whiteSeconds<=0?'Waktu Putih habis. Hitam menang.':'Waktu Hitam habis. Putih menang.';if(typeof broadcastMemberWinNotice==='function')broadcastMemberWinNotice(whiteSeconds<=0?'b':'w','Waktu Habis');if(typeof onTournamentGameDetectedEnd==='function')onTournamentGameDetectedEnd(whiteSeconds<=0?'b':'w','Waktu Habis');}}lastClockTick=now;paintGameClocks();}
@@ -21176,6 +21176,10 @@ function handleClientDuelStateUpdate(data){
  if(!mpAuthenticated || !data || !data.duel) return;
  const d = data.duel;
  if(d.whiteCode !== mpMyCode && d.blackCode !== mpMyCode) return;
+ const _defSec = Number(d.initialSec || d.baseSeconds || 300);
+ if(!Number.isFinite(Number(d.whiteSec))) d.whiteSec = Number.isFinite(Number(d.whiteSeconds)) ? Number(d.whiteSeconds) : _defSec;
+ if(!Number.isFinite(Number(d.blackSec))) d.blackSec = Number.isFinite(Number(d.blackSeconds)) ? Number(d.blackSeconds) : _defSec;
+ if(!Number.isFinite(Number(d.moveCount))) d.moveCount = Array.isArray(d.moves) ? d.moves.length : 0;
 
  const wasActive = Boolean(mpCurrentDuel && mpCurrentDuel.id === d.id);
  const incomingPly = Number(d.moveCount) || 0;
@@ -21399,7 +21403,7 @@ function sendMemberDuelMove(fromSq, toSq, promo){
  mpCurrentDuel.fen = mpDuelChess.fen();
  mpCurrentDuel.lastMove = { from: mv.from, to: mv.to };
  mpCurrentDuel.turn = mpDuelChess.turn();
- mpCurrentDuel.moveCount = mpDuelChess.history().length;
+ mpCurrentDuel.moveCount = (Number(mpCurrentDuel.moveCount) || 0) + 1;
  mpDuelSelectedSq = null;
  mpDuelLegalTargets = [];
  mpDuelPendingPromo = null;
@@ -26569,7 +26573,7 @@ body.member-spectator-3d .stage-wrap{
 </script>
 
 
-<!-- v165: FIREBASE 24 JAM CLOUD SERVER ENGINE (v167: FIX TANTANGAN DUEL + 960 + SUSUN RAHASIA + NOTIF POPUP + CHAT + EMOT 24 JAM) -->
+<!-- v165: FIREBASE 24 JAM CLOUD SERVER ENGINE (v168: FAST 650ms DUEL SYNC + ANTI-NaN + ANTI-MACET LANGKAH 2) -->
 <script>
 (function(){
  if(window.__firebase247EngineLoaded) return;
@@ -26588,6 +26592,7 @@ body.member-spectator-3d .stage-wrap{
  let cloudVaultCache = null;
  let cloudVaultFetchedAt = 0;
  let fbPollTimer = null;
+ let fbDuelFastTimer = null;
  let fbPresenceTimer = null;
  let fbLoopCode = '';
  let fbSeenChatIds = new Set();
@@ -26597,7 +26602,9 @@ body.member-spectator-3d .stage-wrap{
  let fbLastDuelUpdatedAt = 0;
  let fbActiveSecretId = '';
  let fbLastSecretUpdatedAt = 0;
- let fbLocalOutgoing = []; // { id, toCode, toName, minutes, is960, isSecretSetup, ts }
+ let fbLocalOutgoing = [];
+ let fbDuelPollBusy = false;
+ let fbMoveInFlight = false;
 
  function isHostOnlineRecently(){
   return (Date.now() - lastHostSeenAt) < 10000;
@@ -26609,6 +26616,22 @@ body.member-spectator-3d .stage-wrap{
   return Math.max(0, Number(v || 0));
  }
 
+ function normalizeDuelObj(d){
+  if(!d || typeof d !== 'object') return d;
+  const base = Number(d.initialSec || d.baseSeconds || 300);
+  const wSec = Number.isFinite(Number(d.whiteSec)) ? Number(d.whiteSec) : (Number.isFinite(Number(d.whiteSeconds)) ? Number(d.whiteSeconds) : base);
+  const bSec = Number.isFinite(Number(d.blackSec)) ? Number(d.blackSec) : (Number.isFinite(Number(d.blackSeconds)) ? Number(d.blackSeconds) : base);
+  d.initialSec = base;
+  d.whiteSec = Math.max(0, wSec);
+  d.blackSec = Math.max(0, bSec);
+  d.moveCount = Number.isFinite(Number(d.moveCount)) ? Number(d.moveCount) : (Array.isArray(d.moves) ? d.moves.length : 0);
+  if(!d.turn && d.fen){
+   const parts = String(d.fen).split(' ');
+   d.turn = (parts[1] === 'b') ? 'b' : 'w';
+  }
+  return d;
+ }
+
  if(typeof window.handleClientMemberPong === 'function'){
   const _origPong = window.handleClientMemberPong;
   window.handleClientMemberPong = function(d){
@@ -26618,7 +26641,7 @@ body.member-spectator-3d .stage-wrap{
  }
 
  async function fetchCloudVault(force){
-  if(!force && cloudVaultCache && (Date.now() - cloudVaultFetchedAt) < 12000) return cloudVaultCache;
+  if(!force && cloudVaultCache && (Date.now() - cloudVaultFetchedAt) < 15000) return cloudVaultCache;
   try{
    const res = await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, { cache: 'no-store' });
    if(!res.ok) return cloudVaultCache;
@@ -26668,12 +26691,52 @@ body.member-spectator-3d .stage-wrap{
   }catch(e){ return false; }
  }
 
+ // FAST LOOP KHUSUS DUEL AKTIF (650ms) — agar langkah lawan masuk instan tanpa menunggu polling lobby/chat!
+ async function pollActiveDuelFast(myCode){
+  if(fbDuelPollBusy || fbMoveInFlight) return;
+  if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || !myCode) return;
+  if(isHostOnlineRecently()) return;
+  const targetDuelId = fbActiveDuelId || (typeof mpCurrentDuel !== 'undefined' && mpCurrentDuel && mpCurrentDuel.status === 'playing' ? mpCurrentDuel.id : '');
+  if(!targetDuelId) return;
+
+  fbDuelPollBusy = true;
+  try{
+   const duelRaw = await fbGet('duels/' + targetDuelId);
+   if(!duelRaw) return;
+   const duel = normalizeDuelObj(duelRaw);
+   const upd = Number(duel.updatedAt || 0);
+   const localPly = (typeof mpCurrentDuel !== 'undefined' && mpCurrentDuel && mpCurrentDuel.id === duel.id) ? (Number(mpCurrentDuel.moveCount) || 0) : -1;
+   if(upd > fbLastDuelUpdatedAt || duel.moveCount > localPly || (typeof mpCurrentDuel !== 'undefined' && mpCurrentDuel && duel.status !== mpCurrentDuel.status)){
+    fbActiveDuelId = duel.id;
+    fbLastDuelUpdatedAt = Math.max(fbLastDuelUpdatedAt, upd);
+    if(typeof handleClientDuelStateUpdate === 'function'){
+     handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
+    }
+    if(duel.status !== 'playing'){
+     fbActiveDuelId = '';
+     fbDelete('active_duel_of/' + myCode);
+    }
+   }
+  }finally{
+   fbDuelPollBusy = false;
+  }
+ }
+
+ // LOBBY + CHALLENGES + CHAT + SECRET SETUP LOOP (Paralel Promise.all agar ringan & cepat)
  async function syncFirebase247Once(myCode){
   if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || !myCode) return;
   if(isHostOnlineRecently()) return;
 
   const now = Date.now();
-  const vault = await fetchCloudVault(false);
+  const [vault, presObj, chObj, mySecretRef, myActiveRef, chatObj] = await Promise.all([
+   fetchCloudVault(false),
+   fbGet('presence'),
+   fbGet('challenges/' + myCode),
+   fbGet('active_secret_of/' + myCode),
+   fbActiveDuelId ? Promise.resolve(null) : fbGet('active_duel_of/' + myCode),
+   fbGet('chat')
+  ]);
+
   const allMembers = (vault && Array.isArray(vault.memberList)) ? vault.memberList : [];
   const meObj = allMembers.find(x => String(x.code || '').trim().toUpperCase() === myCode);
   if(meObj){
@@ -26684,7 +26747,6 @@ body.member-spectator-3d .stage-wrap{
   }
 
   // 1. Presence online
-  const presObj = await fbGet('presence');
   const onlineCodes = new Set();
   if(presObj && typeof presObj === 'object'){
    Object.values(presObj).forEach(p => {
@@ -26692,14 +26754,13 @@ body.member-spectator-3d .stage-wrap{
    });
   }
 
-  // 2. Tantangan masuk untuk saya (Normal, 960, & Susun Rahasia)
-  const chObj = await fbGet('challenges/' + myCode);
+  // 2. Tantangan masuk
   const incomingList = [];
   if(chObj && typeof chObj === 'object'){
    Object.entries(chObj).forEach(([cid, ch]) => {
     if(!ch || ch.status !== 'pending') return;
     if((now - Number(ch.ts || 0)) > 180000) return;
-    const normCh = {
+    incomingList.push({
      id: cid,
      fromCode: String(ch.fromCode || '').toUpperCase(),
      fromName: ch.fromName || ch.fromCode || 'Member',
@@ -26711,29 +26772,29 @@ body.member-spectator-3d .stage-wrap{
      setupTimerSec: Number(ch.setupTimerSec || 0),
      deductQuota: Boolean(ch.deductQuota !== undefined ? ch.deductQuota : false),
      createdAt: Number(ch.ts || now)
-    };
-    incomingList.push(normCh);
+    });
    });
   }
 
-  // Bersihkan outgoing yang sudah expired (> 3 menit) atau ditolak
+  // Cek outgoing status
   fbLocalOutgoing = fbLocalOutgoing.filter(o => (now - o.ts) < 180000);
-  for(let i = fbLocalOutgoing.length - 1; i >= 0; i--){
-   const o = fbLocalOutgoing[i];
-   const remoteCh = await fbGet('challenges/' + o.toCode + '/' + o.id);
-   if(!remoteCh || remoteCh.status === 'rejected' || remoteCh.status === 'accepted'){
-    fbLocalOutgoing.splice(i, 1);
-    if(remoteCh && remoteCh.status === 'rejected' && typeof handleClientDuelError === 'function'){
-     handleClientDuelError({
-      type: 'duel_error',
-      targetCode: myCode,
-      message: `❌ ${o.toName || o.toCode} menolak tantangan Anda.`
-     });
+  if(fbLocalOutgoing.length){
+   await Promise.all(fbLocalOutgoing.slice().map(async o => {
+    const remoteCh = await fbGet('challenges/' + o.toCode + '/' + o.id);
+    if(!remoteCh || remoteCh.status === 'rejected' || remoteCh.status === 'accepted'){
+     fbLocalOutgoing = fbLocalOutgoing.filter(x => x.id !== o.id);
+     if(remoteCh && remoteCh.status === 'rejected' && typeof handleClientDuelError === 'function'){
+      handleClientDuelError({
+       type: 'duel_error',
+       targetCode: myCode,
+       message: `❌ ${o.toName || o.toCode} menolak tantangan Anda.`
+      });
+     }
     }
-   }
+   }));
   }
 
-  // 3. Perbarui Snapshot Lobby Duel & Notifikasi Popup Global
+  // 3. Snapshot Lobby & Popup Global
   const memberRows = allMembers
    .filter(x => {
     const c = String(x.code || '').trim().toUpperCase();
@@ -26765,7 +26826,6 @@ body.member-spectator-3d .stage-wrap{
     duelSnapshot: snapObj
    });
   }
-  // Panggil push khusus jika ada tantangan baru agar popup + bunyi notif langsung muncul di semua layar!
   incomingList.forEach(normCh => {
    if(!fbSeenChallengeIds.has(normCh.id)){
     fbSeenChallengeIds.add(normCh.id);
@@ -26781,8 +26841,7 @@ body.member-spectator-3d .stage-wrap{
    }
   });
 
-  // 4. Cek Sesi Susun Bidak Rahasia (Secret Setup) aktif
-  const mySecretRef = await fbGet('active_secret_of/' + myCode);
+  // 4. Secret Setup aktif
   if(mySecretRef && mySecretRef.sessionId && (now - Number(mySecretRef.ts || 0)) < 600000){
    const sess = await fbGet('secret_sessions/' + mySecretRef.sessionId);
    if(sess && sess.status === 'setup'){
@@ -26813,52 +26872,34 @@ body.member-spectator-3d .stage-wrap{
    } else if(sess && sess.status === 'done' && sess.duelId){
     fbActiveSecretId = '';
     fbActiveDuelId = sess.duelId;
-    await fbDelete('active_secret_of/' + myCode);
+    fbLastDuelUpdatedAt = 0;
+    fbDelete('active_secret_of/' + myCode);
+    pollActiveDuelFast(myCode);
    }
   }
 
-  // 5. Cek Duel Aktif (Normal / 960 / Hasil Susun Rahasia)
-  if(!fbActiveDuelId){
-   const myActive = await fbGet('active_duel_of/' + myCode);
-   if(myActive && myActive.duelId && (now - Number(myActive.ts || 0)) < 1800000){
-    const duelCheck = await fbGet('duels/' + myActive.duelId);
-    if(duelCheck && duelCheck.status === 'playing'){
-     fbActiveDuelId = myActive.duelId;
-     fbLastDuelUpdatedAt = 0;
-    }
-   }
+  // 5. Deteksi Duel baru masuk
+  if(!fbActiveDuelId && myActiveRef && myActiveRef.duelId && (now - Number(myActiveRef.ts || 0)) < 1800000){
+   fbActiveDuelId = myActiveRef.duelId;
+   fbLastDuelUpdatedAt = 0;
+   pollActiveDuelFast(myCode);
   }
+
+  // Emot di duel aktif
   if(fbActiveDuelId){
-   const duel = await fbGet('duels/' + fbActiveDuelId);
-   if(duel && Number(duel.updatedAt || 0) > fbLastDuelUpdatedAt){
-    fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
-    if(typeof handleClientDuelStateUpdate === 'function'){
-     handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
-    }
-    if(duel.status !== 'playing'){
-     fbActiveDuelId = '';
-     await fbDelete('active_duel_of/' + myCode);
-    }
-   }
-   // Poll Emot & Suara HiiHuu/JosJis di duel aktif
-   if(fbActiveDuelId){
-    const emoObj = await fbGet('duel_emotes/' + fbActiveDuelId);
-    if(emoObj && typeof emoObj === 'object'){
-     Object.entries(emoObj).forEach(([ek, ev]) => {
-      if(!ev || fbSeenEmoteIds.has(ek)) return;
-      fbSeenEmoteIds.add(ek);
-      if((now - Number(ev.ts || 0)) > 20000) return;
-      if(String(ev.fromCode || '').toUpperCase() === myCode) return;
-      if(typeof handleClientDuelEmotePush === 'function'){
-       handleClientDuelEmotePush(ev);
-      }
-     });
-    }
+   const emoObj = await fbGet('duel_emotes/' + fbActiveDuelId);
+   if(emoObj && typeof emoObj === 'object'){
+    Object.entries(emoObj).forEach(([ek, ev]) => {
+     if(!ev || fbSeenEmoteIds.has(ek)) return;
+     fbSeenEmoteIds.add(ek);
+     if((now - Number(ev.ts || 0)) > 20000) return;
+     if(String(ev.fromCode || '').toUpperCase() === myCode) return;
+     if(typeof handleClientDuelEmotePush === 'function') handleClientDuelEmotePush(ev);
+    });
    }
   }
 
-  // 6. Poll Chat 24 Jam (bungkus dalam { type: 'member_chat_msg', msg: {...} } sesuai handler!)
-  const chatObj = await fbGet('chat');
+  // 6. Chat 24 Jam
   if(chatObj && typeof chatObj === 'object'){
    const entries = Object.entries(chatObj).sort((a, b) => Number(a[1]?.ts || 0) - Number(b[1]?.ts || 0)).slice(-80);
    entries.forEach(([id, msg]) => {
@@ -26988,6 +27029,7 @@ body.member-spectator-3d .stage-wrap{
   fbLoopCode = normCode;
   if(fbPresenceTimer) clearInterval(fbPresenceTimer);
   if(fbPollTimer) clearInterval(fbPollTimer);
+  if(fbDuelFastTimer) clearInterval(fbDuelFastTimer);
 
   const sendPresence = () => {
    if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || !fbLoopCode) return;
@@ -27000,11 +27042,11 @@ body.member-spectator-3d .stage-wrap{
   };
   sendPresence();
   syncFirebase247Once(fbLoopCode);
-  fbPresenceTimer = setInterval(sendPresence, 8000);
-  fbPollTimer = setInterval(() => syncFirebase247Once(fbLoopCode), 1800);
+  fbPresenceTimer = setInterval(sendPresence, 9000);
+  fbPollTimer = setInterval(() => syncFirebase247Once(fbLoopCode), 2800);
+  fbDuelFastTimer = setInterval(() => pollActiveDuelFast(fbLoopCode), 650);
  }
 
- // Watcher otomatis: pastikan loop Firebase 24J SELALU jalan begitu member login (baik via Host, Cloud, maupun auto-restore)
  setInterval(() => {
   if(typeof isMemberPortalMode === 'undefined' || !isMemberPortalMode) return;
   if(typeof mpAuthenticated !== 'undefined' && mpAuthenticated && typeof mpMyCode !== 'undefined' && mpMyCode){
@@ -27015,7 +27057,6 @@ body.member-spectator-3d .stage-wrap{
   }
  }, 1500);
 
- // Hook sendRemotePacket untuk semua aksi Portal Member (Duel Normal, 960, Susun Rahasia, Chat, Emot)
  if(typeof window.sendRemotePacket === 'function'){
   const _origSendRemote = window.sendRemotePacket;
   window.sendRemotePacket = function(pkt, allowDuringApply){
@@ -27095,7 +27136,6 @@ body.member-spectator-3d .stage-wrap{
       const mins = Math.max(1, Math.min(30, Number(ch.minutes || 5)));
       const sec = mins * 60;
 
-      // Mode Susun Bidak Rahasia
       if(ch.isSecretSetup){
        const sid = 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
        const tSec = Number(ch.setupTimerSec || 0);
@@ -27119,16 +27159,17 @@ body.member-spectator-3d .stage-wrap{
        };
        fbActiveSecretId = sid;
        fbLastSecretUpdatedAt = sessObj.updatedAt;
-       await fbPut('secret_sessions/' + sid, sessObj);
-       await fbPut('active_secret_of/' + ch.fromCode, { sessionId: sid, ts: Date.now() });
-       await fbPut('active_secret_of/' + myC, { sessionId: sid, ts: Date.now() });
+       await Promise.all([
+        fbPut('secret_sessions/' + sid, sessObj),
+        fbPut('active_secret_of/' + ch.fromCode, { sessionId: sid, ts: Date.now() }),
+        fbPut('active_secret_of/' + myC, { sessionId: sid, ts: Date.now() })
+       ]);
        if(typeof handleClientSecretSetupState === 'function'){
         handleClientSecretSetupState({ type: 'secret_setup_state', targetCode: myC, session: sessObj });
        }
        return;
       }
 
-      // Mode Normal atau Pertandingan 960
       const duelId = 'duel_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
       const is960Match = Boolean(ch.is960);
       const startFen960 = (is960Match && typeof generateChess960Fen === 'function') ? generateChess960Fen() : null;
@@ -27161,9 +27202,11 @@ body.member-spectator-3d .stage-wrap{
       };
       fbActiveDuelId = duelId;
       fbLastDuelUpdatedAt = duelObj.updatedAt;
-      await fbPut('duels/' + duelId, duelObj);
-      await fbPut('active_duel_of/' + ch.fromCode, { duelId, ts: Date.now() });
-      await fbPut('active_duel_of/' + myC, { duelId, ts: Date.now() });
+      await Promise.all([
+       fbPut('duels/' + duelId, duelObj),
+       fbPut('active_duel_of/' + ch.fromCode, { duelId, ts: Date.now() }),
+       fbPut('active_duel_of/' + myC, { duelId, ts: Date.now() })
+      ]);
       if(typeof handleClientDuelStateUpdate === 'function'){
        handleClientDuelStateUpdate({ type: 'duel_state_update', duel: duelObj });
       }
@@ -27222,10 +27265,12 @@ body.member-spectator-3d .stage-wrap{
       fbActiveSecretId = '';
       fbActiveDuelId = duelId;
       fbLastDuelUpdatedAt = duelObj.updatedAt;
-      await fbPut('duels/' + duelId, duelObj);
-      await fbPut('active_duel_of/' + sess.whiteCode, { duelId, ts: Date.now() });
-      await fbPut('active_duel_of/' + sess.blackCode, { duelId, ts: Date.now() });
-      await fbPut('secret_sessions/' + sid, sess);
+      await Promise.all([
+       fbPut('duels/' + duelId, duelObj),
+       fbPut('active_duel_of/' + sess.whiteCode, { duelId, ts: Date.now() }),
+       fbPut('active_duel_of/' + sess.blackCode, { duelId, ts: Date.now() }),
+       fbPut('secret_sessions/' + sid, sess)
+      ]);
       if(typeof handleClientDuelStateUpdate === 'function'){
        handleClientDuelStateUpdate({ type: 'duel_state_update', duel: duelObj });
       }
@@ -27239,28 +27284,24 @@ body.member-spectator-3d .stage-wrap{
 
    } else if(pkt.type === 'duel_move' && !isHostOnlineRecently()){
     const dId = pkt.duelId || fbActiveDuelId;
-    if(!dId) return res;
-    fbGet('duels/' + dId).then(async duel => {
-     if(!duel || duel.status !== 'playing') return;
+    if(!dId || fbMoveInFlight) return res;
+    fbMoveInFlight = true;
+    fbGet('duels/' + dId).then(async duelRaw => {
+     if(!duelRaw) return;
+     const duel = normalizeDuelObj(duelRaw);
+     if(duel.status !== 'playing') return;
      const side = (myC === duel.whiteCode) ? 'w' : (myC === duel.blackCode ? 'b' : null);
      if(!side || duel.turn !== side) return;
      try{
       const g = new Chess();
-      let loaded = false;
-      if(duel.pgn){
-       try{
-        loaded = Boolean(g.load_pgn(duel.pgn));
-        if(loaded && duel.fen && g.fen().split(' ')[0] !== duel.fen.split(' ')[0]) loaded = false;
-       }catch(e){ loaded = false; }
-      }
-      if(!loaded && duel.fen) g.load(duel.fen);
+      if(duel.fen) g.load(duel.fen);
       const mv = g.move({ from: pkt.from, to: pkt.to, promotion: pkt.promotion || 'q' });
       if(!mv) return;
       const elapsedSec = duel.moveCount > 0 ? Math.max(0, Math.floor((Date.now() - Number(duel.lastTickAt || Date.now())) / 1000)) : 0;
-      if(side === 'w') duel.whiteSec = Math.max(0, Number(duel.whiteSec || 0) - elapsedSec);
-      else duel.blackSec = Math.max(0, Number(duel.blackSec || 0) - elapsedSec);
+      if(side === 'w') duel.whiteSec = Math.max(0, duel.whiteSec - elapsedSec);
+      else duel.blackSec = Math.max(0, duel.blackSec - elapsedSec);
       duel.fen = g.fen();
-      duel.pgn = g.pgn();
+      duel.pgn = '';
       duel.turn = g.turn();
       duel.moveCount = (Number(duel.moveCount) || 0) + 1;
       duel.lastMove = { from: mv.from, to: mv.to, san: mv.san };
@@ -27272,7 +27313,7 @@ body.member-spectator-3d .stage-wrap{
        duel.reason = 'Skakmat';
       } else if(g.in_draw() || g.in_stalemate() || g.in_threefold_repetition()){
        duel.status = 'finished';
-       duel.winnerSide = 'draw';
+       duel.winnerSide = 'd';
        duel.winnerName = 'Remis';
        duel.reason = 'Remis';
       }
@@ -27283,13 +27324,17 @@ body.member-spectator-3d .stage-wrap{
        handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
       }
      }catch(e){}
+    }).finally(() => {
+     fbMoveInFlight = false;
     });
 
    } else if(pkt.type === 'duel_resign' && !isHostOnlineRecently()){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId) return res;
-    fbGet('duels/' + dId).then(async duel => {
-     if(!duel || duel.status !== 'playing') return;
+    fbGet('duels/' + dId).then(async duelRaw => {
+     if(!duelRaw) return;
+     const duel = normalizeDuelObj(duelRaw);
+     if(duel.status !== 'playing') return;
      const winSide = (myC === duel.whiteCode) ? 'b' : 'w';
      duel.status = 'finished';
      duel.winnerSide = winSide;
