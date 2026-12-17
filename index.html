@@ -17437,11 +17437,28 @@ function handleClientMemberAuthReply(data){
  mpMyCode = String(data.memberCode || '').toUpperCase();
  mpMyName = data.memberName || 'Member';
  mpMySide = (data.side === 'b') ? 'b' : 'w';
+ if(typeof data.quota === 'number' || typeof data.memberQuota === 'number'){
+  mpMyQuota = Math.max(0, Number((data.quota !== undefined ? data.quota : data.memberQuota) || 0));
+ }
+ if(typeof data.elo === 'number' || typeof data.memberElo === 'number'){
+  mpMyElo = Number((data.elo !== undefined ? data.elo : data.memberElo) || 1000);
+ }
+ if(typeof data.isGift === 'boolean'){
+  mpMyIsGift = data.isGift;
+ }
 
  const loginView = document.getElementById('mpLoginView');
+ const dashView = document.getElementById('mpDashboardView');
  const boardView = document.getElementById('mpBoardView');
  if(loginView) loginView.hidden = true;
- if(boardView) boardView.hidden = false;
+ if(typeof isVipMemberHubMode !== 'undefined' && isVipMemberHubMode && dashView){
+  dashView.hidden = false;
+  if(boardView) boardView.hidden = true;
+  if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
+ } else {
+  if(dashView) dashView.hidden = true;
+  if(boardView) boardView.hidden = false;
+ }
 
  if(data.state){
   applyMemberPortalStateSync(data.state);
@@ -26847,13 +26864,27 @@ body.member-spectator-3d .stage-wrap{
   if(typeof handleClientMemberAuthReply === 'function'){
    handleClientMemberAuthReply(reply);
   }
-  // Pastikan slot main langsung terpasang di Dashboard
+  // Pastikan status login, nama, dan slot main langsung terpasang walau reply sempat terlewat
   try{
+   mpAuthenticated = true;
+   mpMyCode = code;
+   mpMyName = found.name || code;
    if(typeof mpMyQuota !== 'undefined') mpMyQuota = foundQuota;
+   if(typeof mpMyElo !== 'undefined') mpMyElo = foundElo;
    if(typeof mpMyIsGift !== 'undefined') mpMyIsGift = !!g;
+   const loginView = document.getElementById('mpLoginView');
+   const dashView = document.getElementById('mpDashboardView');
+   const boardView = document.getElementById('mpBoardView');
+   if(loginView) loginView.hidden = true;
+   if(typeof isVipMemberHubMode !== 'undefined' && isVipMemberHubMode && dashView){
+    dashView.hidden = false;
+    if(boardView) boardView.hidden = true;
+   }
    if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
    const qEl = document.getElementById('mpDashQuota');
    if(qEl) qEl.textContent = `${foundQuota}x`;
+   const nEl = document.getElementById('mpDashName');
+   if(nEl) nEl.textContent = found.name || code;
   }catch(e){}
 
   startFirebase247Loop(code, found.name || code, foundElo);
@@ -27000,6 +27031,85 @@ body.member-spectator-3d .stage-wrap{
    return res;
   };
  }
+})();
+</script>
+
+
+<!-- v166: STABILISASI INDIKATOR SINYAL MEMBER (ANTI LONCAT-LONCAT / 0% MERAH SAAT CLOUD 24J AKTIF) -->
+<script>
+(function(){
+ if(window.__signalStabilizerV166) return;
+ window.__signalStabilizerV166 = true;
+
+ let lastGoodFbAt = 0;
+
+ function applyStableSignalBadge(pct, textOverride, clsOverride, barsOverride){
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  let cls = clsOverride || 'sig-off';
+  let activeBars = (typeof barsOverride === 'number') ? barsOverride : 0;
+  if(!clsOverride){
+   if(clamped >= 80){ cls = 'sig-good'; activeBars = 4; }
+   else if(clamped >= 55){ cls = 'sig-mid'; activeBars = 3; }
+   else if(clamped > 0){ cls = 'sig-bad'; activeBars = 1; }
+  }
+  const label = textOverride || (clamped + '%');
+  ['mpDashSignalWrap', 'mpSignalWrap'].forEach(id => {
+   const w = document.getElementById(id);
+   if(!w) return;
+   w.classList.remove('sig-good', 'sig-mid', 'sig-bad', 'sig-off');
+   w.classList.add(cls);
+  });
+  ['mpDashSignalPct', 'mpSigPct'].forEach(id => {
+   const el = document.getElementById(id);
+   if(el) el.textContent = label;
+  });
+  ['mpDashSigBars', 'mpSigBars'].forEach(id => {
+   const bWrap = document.getElementById(id);
+   if(!bWrap) return;
+   bWrap.querySelectorAll('i').forEach((bar, i) => bar.classList.toggle('on', i < activeBars));
+  });
+ }
+
+ // Catat setiap kali fetch ke Firebase berhasil
+ const _origFetch = window.fetch;
+ if(typeof _origFetch === 'function'){
+  window.fetch = function(resource, init){
+   const urlStr = (typeof resource === 'string') ? resource : ((resource && resource.url) || '');
+   const isFb = urlStr.indexOf('firebasedatabase.app') !== -1;
+   return _origFetch.apply(this, arguments).then(res => {
+    if(isFb && res && res.ok){
+     lastGoodFbAt = Date.now();
+    }
+    return res;
+   });
+  };
+ }
+
+ // Bungkus updateMemberSignalUI agar tidak jatuh ke 0% merah selama Cloud/Firebase masih merespons dalam 25 detik
+ if(typeof window.updateMemberSignalUI === 'function'){
+  const _prevUpdateSig = window.updateMemberSignalUI;
+  window.updateMemberSignalUI = function(pct, labelText){
+   const fbRecentlyOk = (Date.now() - lastGoodFbAt) < 25000;
+   let effPct = Number(pct);
+   if(!Number.isFinite(effPct)) effPct = fbRecentlyOk ? 90 : 0;
+   if(effPct <= 10 && fbRecentlyOk){
+    effPct = 85;
+   }
+   _prevUpdateSig.call(this, effPct, labelText);
+   if(fbRecentlyOk || effPct >= 55){
+    applyStableSignalBadge(effPct, effPct + '%', effPct >= 80 ? 'sig-good' : 'sig-mid', effPct >= 80 ? 4 : 3);
+   }
+  };
+ }
+
+ // Jaga agar badge sinyal tetap stabil dan tidak berkedip ke 0% merah
+ setInterval(() => {
+  if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated) return;
+  const fbRecentlyOk = (Date.now() - lastGoodFbAt) < 25000;
+  if(fbRecentlyOk){
+   applyStableSignalBadge(92, '92%', 'sig-good', 4);
+  }
+ }, 3000);
 })();
 </script>
 
