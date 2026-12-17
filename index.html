@@ -26569,7 +26569,7 @@ body.member-spectator-3d .stage-wrap{
 </script>
 
 
-<!-- v165: FIREBASE 24 JAM CLOUD SERVER ENGINE (LOGIN ID + DUEL MEMBER + CHAT + BAGAN TETAP JALAN WALAU PC HOST MATI/OFFLINE) -->
+<!-- v165: FIREBASE 24 JAM CLOUD SERVER ENGINE (v167: FIX TANTANGAN DUEL + 960 + SUSUN RAHASIA + NOTIF POPUP + CHAT + EMOT 24 JAM) -->
 <script>
 (function(){
  if(window.__firebase247EngineLoaded) return;
@@ -26589,13 +26589,18 @@ body.member-spectator-3d .stage-wrap{
  let cloudVaultFetchedAt = 0;
  let fbPollTimer = null;
  let fbPresenceTimer = null;
+ let fbLoopCode = '';
  let fbSeenChatIds = new Set();
  let fbSeenChallengeIds = new Set();
+ let fbSeenEmoteIds = new Set();
  let fbActiveDuelId = '';
  let fbLastDuelUpdatedAt = 0;
+ let fbActiveSecretId = '';
+ let fbLastSecretUpdatedAt = 0;
+ let fbLocalOutgoing = []; // { id, toCode, toName, minutes, is960, isSecretSetup, ts }
 
  function isHostOnlineRecently(){
-  return (Date.now() - lastHostSeenAt) < 12000;
+  return (Date.now() - lastHostSeenAt) < 10000;
  }
 
  function getMemberQuotaNum(obj){
@@ -26656,15 +26661,18 @@ body.member-spectator-3d .stage-wrap{
   }catch(e){ return false; }
  }
 
+ async function fbDelete(path){
+  try{
+   const res = await fetch(`${FB_BASE()}/chessstudio_live_${ROOM_KEY()}/${path}.json`, { method: 'DELETE' });
+   return res.ok;
+  }catch(e){ return false; }
+ }
+
  async function syncFirebase247Once(myCode){
-  if(!mpAuthenticated || !myCode) return;
+  if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || !myCode) return;
   if(isHostOnlineRecently()) return;
 
-  try{
-   const pctEl = document.getElementById('mpDashSignalPct') || document.getElementById('mpSigPct');
-   if(pctEl) pctEl.textContent = '☁️ Cloud 24J';
-  }catch(e){}
-
+  const now = Date.now();
   const vault = await fetchCloudVault(false);
   const allMembers = (vault && Array.isArray(vault.memberList)) ? vault.memberList : [];
   const meObj = allMembers.find(x => String(x.code || '').trim().toUpperCase() === myCode);
@@ -26675,77 +26683,151 @@ body.member-spectator-3d .stage-wrap{
    if(qEl) qEl.textContent = `${qNow}x`;
   }
 
+  // 1. Presence online
   const presObj = await fbGet('presence');
-  const now = Date.now();
   const onlineCodes = new Set();
   if(presObj && typeof presObj === 'object'){
    Object.values(presObj).forEach(p => {
-    if(p && p.code && (now - Number(p.ts || 0)) < 25000) onlineCodes.add(String(p.code).toUpperCase());
+    if(p && p.code && (now - Number(p.ts || 0)) < 30000) onlineCodes.add(String(p.code).toUpperCase());
    });
   }
 
-  // Ambil tantangan masuk untuk saya
+  // 2. Tantangan masuk untuk saya (Normal, 960, & Susun Rahasia)
   const chObj = await fbGet('challenges/' + myCode);
   const incomingList = [];
   if(chObj && typeof chObj === 'object'){
    Object.entries(chObj).forEach(([cid, ch]) => {
     if(!ch || ch.status !== 'pending') return;
     if((now - Number(ch.ts || 0)) > 180000) return;
-    incomingList.push({
+    const normCh = {
      id: cid,
      fromCode: String(ch.fromCode || '').toUpperCase(),
      fromName: ch.fromName || ch.fromCode || 'Member',
      toCode: myCode,
+     toName: (typeof mpMyName !== 'undefined' && mpMyName) || myCode,
      minutes: Number(ch.minutes || 5),
-     mode: ch.mode || 'normal'
-    });
-    if(!fbSeenChallengeIds.has(cid)){
-     fbSeenChallengeIds.add(cid);
-     if(typeof handleClientDuelChallengePush === 'function'){
-      handleClientDuelChallengePush({
-       type: 'duel_challenge_push',
-       challengeId: cid,
-       fromCode: ch.fromCode,
-       fromName: ch.fromName,
-       toCode: myCode,
-       minutes: Number(ch.minutes || 5),
-       mode: ch.mode || 'normal'
-      });
-     }
-    }
+     is960: Boolean(ch.is960),
+     isSecretSetup: Boolean(ch.isSecretSetup),
+     setupTimerSec: Number(ch.setupTimerSec || 0),
+     deductQuota: Boolean(ch.deductQuota !== undefined ? ch.deductQuota : false),
+     createdAt: Number(ch.ts || now)
+    };
+    incomingList.push(normCh);
    });
   }
 
-  // Kirim duelSnapshot dengan format persis yang dibaca renderMemberDuelLobbyUI()
+  // Bersihkan outgoing yang sudah expired (> 3 menit) atau ditolak
+  fbLocalOutgoing = fbLocalOutgoing.filter(o => (now - o.ts) < 180000);
+  for(let i = fbLocalOutgoing.length - 1; i >= 0; i--){
+   const o = fbLocalOutgoing[i];
+   const remoteCh = await fbGet('challenges/' + o.toCode + '/' + o.id);
+   if(!remoteCh || remoteCh.status === 'rejected' || remoteCh.status === 'accepted'){
+    fbLocalOutgoing.splice(i, 1);
+    if(remoteCh && remoteCh.status === 'rejected' && typeof handleClientDuelError === 'function'){
+     handleClientDuelError({
+      type: 'duel_error',
+      targetCode: myCode,
+      message: `❌ ${o.toName || o.toCode} menolak tantangan Anda.`
+     });
+    }
+   }
+  }
+
+  // 3. Perbarui Snapshot Lobby Duel & Notifikasi Popup Global
+  const memberRows = allMembers
+   .filter(x => {
+    const c = String(x.code || '').trim().toUpperCase();
+    return c && c !== myCode;
+   })
+   .map(x => {
+    const c = String(x.code || '').trim().toUpperCase();
+    return {
+     code: c,
+     name: x.name || c,
+     quota: getMemberQuotaNum(x),
+     elo: Number(x.elo || 1000),
+     online: onlineCodes.has(c),
+     busy: false
+    };
+   });
+
+  const snapObj = {
+   members: memberRows,
+   outgoing: fbLocalOutgoing.slice(),
+   incoming: incomingList,
+   activeDuel: (typeof mpCurrentDuel !== 'undefined' && mpCurrentDuel && mpCurrentDuel.status === 'playing') ? mpCurrentDuel : null
+  };
+
   if(typeof handleClientDuelSnapshotPush === 'function'){
-   const memberRows = allMembers
-    .filter(x => {
-     const c = String(x.code || '').trim().toUpperCase();
-     return c && c !== myCode;
-    })
-    .map(x => {
-     const c = String(x.code || '').trim().toUpperCase();
-     return {
-      code: c,
-      name: x.name || c,
-      quota: getMemberQuotaNum(x),
-      elo: Number(x.elo || 1000),
-      online: onlineCodes.has(c),
-      busy: false
-     };
-    });
    handleClientDuelSnapshotPush({
     type: 'duel_snapshot_push',
     targetCode: myCode,
-    duelSnapshot: {
-     members: memberRows,
-     outgoing: [],
-     incoming: incomingList
-    }
+    duelSnapshot: snapObj
    });
   }
+  // Panggil push khusus jika ada tantangan baru agar popup + bunyi notif langsung muncul di semua layar!
+  incomingList.forEach(normCh => {
+   if(!fbSeenChallengeIds.has(normCh.id)){
+    fbSeenChallengeIds.add(normCh.id);
+    if(typeof handleClientDuelChallengePush === 'function'){
+     handleClientDuelChallengePush({
+      type: 'duel_challenge_push',
+      targetCode: myCode,
+      challenge: normCh,
+      duelSnapshot: snapObj
+     });
+    }
+    if(typeof renderGlobalChallengePopup === 'function') renderGlobalChallengePopup();
+   }
+  });
 
-  // Cek Duel Aktif
+  // 4. Cek Sesi Susun Bidak Rahasia (Secret Setup) aktif
+  const mySecretRef = await fbGet('active_secret_of/' + myCode);
+  if(mySecretRef && mySecretRef.sessionId && (now - Number(mySecretRef.ts || 0)) < 600000){
+   const sess = await fbGet('secret_sessions/' + mySecretRef.sessionId);
+   if(sess && sess.status === 'setup'){
+    if(sess.id !== fbActiveSecretId || Number(sess.updatedAt || 0) > fbLastSecretUpdatedAt){
+     fbActiveSecretId = sess.id;
+     fbLastSecretUpdatedAt = Number(sess.updatedAt || 0);
+     if(typeof handleClientSecretSetupState === 'function'){
+      handleClientSecretSetupState({
+       type: 'secret_setup_state',
+       targetCode: myCode,
+       session: {
+        id: sess.id,
+        kind: 'duel',
+        whiteCode: sess.whiteCode,
+        whiteName: sess.whiteName,
+        blackCode: sess.blackCode,
+        blackName: sess.blackName,
+        minutes: sess.minutes,
+        setupTimerSec: sess.setupTimerSec || 0,
+        deadlineAt: sess.deadlineAt || 0,
+        deductQuota: Boolean(sess.deductQuota),
+        whiteReady: Boolean(sess.whiteReady),
+        blackReady: Boolean(sess.blackReady)
+       }
+      });
+     }
+    }
+   } else if(sess && sess.status === 'done' && sess.duelId){
+    fbActiveSecretId = '';
+    fbActiveDuelId = sess.duelId;
+    await fbDelete('active_secret_of/' + myCode);
+   }
+  }
+
+  // 5. Cek Duel Aktif (Normal / 960 / Hasil Susun Rahasia)
+  if(!fbActiveDuelId){
+   const myActive = await fbGet('active_duel_of/' + myCode);
+   if(myActive && myActive.duelId && (now - Number(myActive.ts || 0)) < 1800000){
+    const duelCheck = await fbGet('duels/' + myActive.duelId);
+    if(duelCheck && duelCheck.status === 'playing'){
+     fbActiveDuelId = myActive.duelId;
+     fbLastDuelUpdatedAt = 0;
+    }
+   }
+  }
   if(fbActiveDuelId){
    const duel = await fbGet('duels/' + fbActiveDuelId);
    if(duel && Number(duel.updatedAt || 0) > fbLastDuelUpdatedAt){
@@ -26753,25 +26835,33 @@ body.member-spectator-3d .stage-wrap{
     if(typeof handleClientDuelStateUpdate === 'function'){
      handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
     }
+    if(duel.status !== 'playing'){
+     fbActiveDuelId = '';
+     await fbDelete('active_duel_of/' + myCode);
+    }
    }
-  } else {
-   const myActive = await fbGet('active_duel_of/' + myCode);
-   if(myActive && myActive.duelId && (now - Number(myActive.ts || 0)) < 600000){
-    fbActiveDuelId = myActive.duelId;
-    const duel = await fbGet('duels/' + fbActiveDuelId);
-    if(duel && duel.status === 'playing'){
-     fbLastDuelUpdatedAt = Number(duel.updatedAt || 0);
-     if(typeof handleClientDuelStateUpdate === 'function'){
-      handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
-     }
+   // Poll Emot & Suara HiiHuu/JosJis di duel aktif
+   if(fbActiveDuelId){
+    const emoObj = await fbGet('duel_emotes/' + fbActiveDuelId);
+    if(emoObj && typeof emoObj === 'object'){
+     Object.entries(emoObj).forEach(([ek, ev]) => {
+      if(!ev || fbSeenEmoteIds.has(ek)) return;
+      fbSeenEmoteIds.add(ek);
+      if((now - Number(ev.ts || 0)) > 20000) return;
+      if(String(ev.fromCode || '').toUpperCase() === myCode) return;
+      if(typeof handleClientDuelEmotePush === 'function'){
+       handleClientDuelEmotePush(ev);
+      }
+     });
     }
    }
   }
 
-  // Poll Chat 24 Jam
+  // 6. Poll Chat 24 Jam (bungkus dalam { type: 'member_chat_msg', msg: {...} } sesuai handler!)
   const chatObj = await fbGet('chat');
   if(chatObj && typeof chatObj === 'object'){
-   Object.entries(chatObj).forEach(([id, msg]) => {
+   const entries = Object.entries(chatObj).sort((a, b) => Number(a[1]?.ts || 0) - Number(b[1]?.ts || 0)).slice(-80);
+   entries.forEach(([id, msg]) => {
     if(!msg || fbSeenChatIds.has(id)) return;
     fbSeenChatIds.add(id);
     const toC = String(msg.toCode || 'ALL').toUpperCase();
@@ -26780,12 +26870,14 @@ body.member-spectator-3d .stage-wrap{
      if(typeof handleClientMemberChatMsg === 'function'){
       handleClientMemberChatMsg({
        type: 'member_chat_msg',
-       id,
-       fromCode: fromC,
-       fromName: msg.fromName || fromC,
-       toCode: toC,
-       text: msg.text || '',
-       ts: msg.ts || now
+       msg: {
+        id,
+        fromCode: fromC,
+        fromName: msg.fromName || fromC,
+        toCode: toC,
+        text: msg.text || '',
+        ts: Number(msg.ts || now)
+       }
       });
      }
     }
@@ -26864,7 +26956,6 @@ body.member-spectator-3d .stage-wrap{
   if(typeof handleClientMemberAuthReply === 'function'){
    handleClientMemberAuthReply(reply);
   }
-  // Pastikan status login, nama, dan slot main langsung terpasang walau reply sempat terlewat
   try{
    mpAuthenticated = true;
    mpMyCode = code;
@@ -26891,24 +26982,40 @@ body.member-spectator-3d .stage-wrap{
  }
 
  function startFirebase247Loop(myCode, myName, myElo){
+  const normCode = String(myCode || '').trim().toUpperCase();
+  if(!normCode) return;
+  if(fbLoopCode === normCode && fbPollTimer) return;
+  fbLoopCode = normCode;
   if(fbPresenceTimer) clearInterval(fbPresenceTimer);
   if(fbPollTimer) clearInterval(fbPollTimer);
 
   const sendPresence = () => {
-   if(!mpAuthenticated || !myCode) return;
-   fbPut('presence/' + myCode, {
-    code: myCode,
-    name: myName,
-    elo: myElo || 1000,
+   if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || !fbLoopCode) return;
+   fbPut('presence/' + fbLoopCode, {
+    code: fbLoopCode,
+    name: (typeof mpMyName !== 'undefined' && mpMyName) || myName || fbLoopCode,
+    elo: (typeof mpMyElo !== 'undefined' && mpMyElo) || myElo || 1000,
     ts: Date.now()
    });
   };
   sendPresence();
-  syncFirebase247Once(myCode);
+  syncFirebase247Once(fbLoopCode);
   fbPresenceTimer = setInterval(sendPresence, 8000);
-  fbPollTimer = setInterval(() => syncFirebase247Once(myCode), 2200);
+  fbPollTimer = setInterval(() => syncFirebase247Once(fbLoopCode), 1800);
  }
 
+ // Watcher otomatis: pastikan loop Firebase 24J SELALU jalan begitu member login (baik via Host, Cloud, maupun auto-restore)
+ setInterval(() => {
+  if(typeof isMemberPortalMode === 'undefined' || !isMemberPortalMode) return;
+  if(typeof mpAuthenticated !== 'undefined' && mpAuthenticated && typeof mpMyCode !== 'undefined' && mpMyCode){
+   const c = String(mpMyCode).trim().toUpperCase();
+   if(c && fbLoopCode !== c){
+    startFirebase247Loop(c, (typeof mpMyName !== 'undefined' ? mpMyName : c), (typeof mpMyElo !== 'undefined' ? mpMyElo : 1000));
+   }
+  }
+ }, 1500);
+
+ // Hook sendRemotePacket untuk semua aksi Portal Member (Duel Normal, 960, Susun Rahasia, Chat, Emot)
  if(typeof window.sendRemotePacket === 'function'){
   const _origSendRemote = window.sendRemotePacket;
   window.sendRemotePacket = function(pkt, allowDuringApply){
@@ -26916,7 +27023,7 @@ body.member-spectator-3d .stage-wrap{
    if(!pkt || typeof pkt !== 'object') return res;
    if(typeof isMemberPortalMode === 'undefined' || !isMemberPortalMode) return res;
 
-   const myC = String((typeof mpMyCode !== 'undefined' && mpMyCode) || pkt.fromCode || '').toUpperCase();
+   const myC = String((typeof mpMyCode !== 'undefined' && mpMyCode) || pkt.fromCode || pkt.memberCode || '').trim().toUpperCase();
    const myN = (typeof mpMyName !== 'undefined' && mpMyName) || pkt.fromName || myC || 'Member';
 
    if(pkt.type === 'member_auth'){
@@ -26925,6 +27032,10 @@ body.member-spectator-3d .stage-wrap{
       handleFirebase247Auth(pkt);
      }
     }, 1800);
+
+   } else if(pkt.type === 'duel_snapshot_req' && !isHostOnlineRecently()){
+    if(myC) syncFirebase247Once(myC);
+
    } else if(pkt.type === 'member_chat_send'){
     fbPost('chat', {
      fromCode: myC,
@@ -26933,45 +27044,123 @@ body.member-spectator-3d .stage-wrap{
      text: String(pkt.text || '').slice(0, 260),
      ts: Date.now()
     });
-   } else if(pkt.type === 'duel_challenge' && !isHostOnlineRecently()){
-    const toC = String(pkt.toCode || '').toUpperCase();
+
+   } else if((pkt.type === 'duel_challenge_req' || pkt.type === 'duel_challenge') && !isHostOnlineRecently()){
+    const toC = String(pkt.toCode || '').trim().toUpperCase();
+    if(!toC || !myC || toC === myC) return res;
     const cid = 'ch_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-    fbPut('challenges/' + toC + '/' + cid, {
+    const mins = Math.max(1, Math.min(30, Number(pkt.minutes || 5)));
+    const is960 = Boolean(pkt.is960);
+    const isSecret = Boolean(pkt.isSecretSetup);
+    const setupSec = Number(pkt.setupTimerSec || 0);
+    const chData = {
+     id: cid,
      fromCode: myC,
      fromName: myN,
      toCode: toC,
-     minutes: Number(pkt.minutes || 5),
-     mode: pkt.mode || 'normal',
+     minutes: mins,
+     is960,
+     isSecretSetup: isSecret,
+     setupTimerSec: setupSec,
+     deductQuota: false,
      status: 'pending',
      ts: Date.now()
+    };
+    fbLocalOutgoing = fbLocalOutgoing.filter(o => o.toCode !== toC);
+    fbLocalOutgoing.push({
+     id: cid,
+     toCode: toC,
+     toName: toC,
+     minutes: mins,
+     is960,
+     isSecretSetup: isSecret,
+     ts: Date.now()
     });
+    fbPut('challenges/' + toC + '/' + cid, chData).then(ok => {
+     const msgEl = document.getElementById('mpDuelLobbyMsg') || document.getElementById('mpSecretLobbyMsg');
+     if(msgEl){
+      msgEl.textContent = ok
+       ? (is960 ? `🎲 Tantangan 960 (${mins}m) terkirim via Cloud 24J! Menunggu lawan...` : (isSecret ? `🧩 Tantangan Susun Rahasia terkirim via Cloud 24J!` : `✅ Tantangan (${mins}m) terkirim via Cloud 24J! Menunggu lawan...`))
+       : '❌ Gagal mengirim tantangan ke Cloud.';
+     }
+    });
+
    } else if(pkt.type === 'duel_challenge_resp' && !isHostOnlineRecently()){
     const cid = pkt.challengeId;
-    if(pkt.accept && cid){
+    if(!cid || !myC) return res;
+    if(pkt.accept){
      fbGet('challenges/' + myC + '/' + cid).then(async ch => {
       if(!ch) return;
-      const duelId = 'duel_' + Date.now();
-      const mins = Number(ch.minutes || 5);
+      await fbPut('challenges/' + myC + '/' + cid + '/status', 'accepted');
+      const mins = Math.max(1, Math.min(30, Number(ch.minutes || 5)));
       const sec = mins * 60;
+
+      // Mode Susun Bidak Rahasia
+      if(ch.isSecretSetup){
+       const sid = 'sec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+       const tSec = Number(ch.setupTimerSec || 0);
+       const sessObj = {
+        id: sid,
+        kind: 'duel',
+        status: 'setup',
+        whiteCode: ch.fromCode,
+        whiteName: ch.fromName || ch.fromCode,
+        blackCode: myC,
+        blackName: myN,
+        minutes: mins,
+        setupTimerSec: tSec,
+        deadlineAt: tSec > 0 ? (Date.now() + tSec * 1000) : 0,
+        deductQuota: false,
+        whitePlacements: null,
+        blackPlacements: null,
+        whiteReady: false,
+        blackReady: false,
+        updatedAt: Date.now()
+       };
+       fbActiveSecretId = sid;
+       fbLastSecretUpdatedAt = sessObj.updatedAt;
+       await fbPut('secret_sessions/' + sid, sessObj);
+       await fbPut('active_secret_of/' + ch.fromCode, { sessionId: sid, ts: Date.now() });
+       await fbPut('active_secret_of/' + myC, { sessionId: sid, ts: Date.now() });
+       if(typeof handleClientSecretSetupState === 'function'){
+        handleClientSecretSetupState({ type: 'secret_setup_state', targetCode: myC, session: sessObj });
+       }
+       return;
+      }
+
+      // Mode Normal atau Pertandingan 960
+      const duelId = 'duel_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      const is960Match = Boolean(ch.is960);
+      const startFen960 = (is960Match && typeof generateChess960Fen === 'function') ? generateChess960Fen() : null;
+      const startFen = startFen960 || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
       const duelObj = {
        id: duelId,
        whiteCode: ch.fromCode,
-       whiteName: ch.fromName,
+       whiteName: ch.fromName || ch.fromCode,
        blackCode: myC,
        blackName: myN,
-       fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-       turn: 'w',
-       whiteSeconds: sec,
-       blackSeconds: sec,
-       baseSeconds: sec,
-       status: 'playing',
+       fen: startFen,
+       startFen: startFen960 || null,
+       is960: is960Match,
+       pgn: '',
+       moveCount: 0,
+       quotaDeducted: false,
        lastMove: null,
-       moves: [],
+       initialSec: sec,
+       whiteSec: sec,
+       blackSec: sec,
+       increment: 0,
+       turn: 'w',
+       status: 'playing',
+       winnerSide: '',
+       winnerName: '',
+       reason: '',
+       createdAt: Date.now(),
+       lastTickAt: Date.now(),
        updatedAt: Date.now()
       };
       fbActiveDuelId = duelId;
       fbLastDuelUpdatedAt = duelObj.updatedAt;
-      await fbPut('challenges/' + myC + '/' + cid + '/status', 'accepted');
       await fbPut('duels/' + duelId, duelObj);
       await fbPut('active_duel_of/' + ch.fromCode, { duelId, ts: Date.now() });
       await fbPut('active_duel_of/' + myC, { duelId, ts: Date.now() });
@@ -26979,29 +27168,112 @@ body.member-spectator-3d .stage-wrap{
        handleClientDuelStateUpdate({ type: 'duel_state_update', duel: duelObj });
       }
      });
-    } else if(cid){
+    } else {
      fbPut('challenges/' + myC + '/' + cid + '/status', 'rejected');
     }
+
+   } else if(pkt.type === 'secret_setup_submit' && !isHostOnlineRecently()){
+    const sid = pkt.sessionId || fbActiveSecretId;
+    if(!sid || !myC) return res;
+    fbGet('secret_sessions/' + sid).then(async sess => {
+     if(!sess || sess.status !== 'setup') return;
+     if(myC === sess.whiteCode){
+      sess.whitePlacements = pkt.placements || {};
+      sess.whiteReady = true;
+     } else if(myC === sess.blackCode){
+      sess.blackPlacements = pkt.placements || {};
+      sess.blackReady = true;
+     }
+     sess.updatedAt = Date.now();
+     if(sess.whiteReady && sess.blackReady){
+      const merged = (typeof buildMergedSecretFen === 'function')
+       ? buildMergedSecretFen(sess.whitePlacements, sess.blackPlacements)
+       : { fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' };
+      const duelId = 'duel_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      const sec = Math.max(60, (Number(sess.minutes) || 5) * 60);
+      const duelObj = {
+       id: duelId,
+       whiteCode: sess.whiteCode,
+       whiteName: sess.whiteName,
+       blackCode: sess.blackCode,
+       blackName: sess.blackName,
+       fen: merged.fen,
+       startFen: merged.fen,
+       isSecretSetup: true,
+       pgn: '',
+       moveCount: 0,
+       quotaDeducted: false,
+       lastMove: null,
+       initialSec: sec,
+       whiteSec: sec,
+       blackSec: sec,
+       increment: 0,
+       turn: 'w',
+       status: 'playing',
+       winnerSide: '',
+       winnerName: '',
+       reason: '',
+       createdAt: Date.now(),
+       lastTickAt: Date.now(),
+       updatedAt: Date.now()
+      };
+      sess.status = 'done';
+      sess.duelId = duelId;
+      fbActiveSecretId = '';
+      fbActiveDuelId = duelId;
+      fbLastDuelUpdatedAt = duelObj.updatedAt;
+      await fbPut('duels/' + duelId, duelObj);
+      await fbPut('active_duel_of/' + sess.whiteCode, { duelId, ts: Date.now() });
+      await fbPut('active_duel_of/' + sess.blackCode, { duelId, ts: Date.now() });
+      await fbPut('secret_sessions/' + sid, sess);
+      if(typeof handleClientDuelStateUpdate === 'function'){
+       handleClientDuelStateUpdate({ type: 'duel_state_update', duel: duelObj });
+      }
+     } else {
+      await fbPut('secret_sessions/' + sid, sess);
+      if(typeof handleClientSecretSetupState === 'function'){
+       handleClientSecretSetupState({ type: 'secret_setup_state', targetCode: myC, session: sess });
+      }
+     }
+    });
+
    } else if(pkt.type === 'duel_move' && !isHostOnlineRecently()){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId) return res;
     fbGet('duels/' + dId).then(async duel => {
      if(!duel || duel.status !== 'playing') return;
+     const side = (myC === duel.whiteCode) ? 'w' : (myC === duel.blackCode ? 'b' : null);
+     if(!side || duel.turn !== side) return;
      try{
-      const g = new Chess(duel.fen);
+      const g = new Chess();
+      let loaded = false;
+      if(duel.pgn){
+       try{
+        loaded = Boolean(g.load_pgn(duel.pgn));
+        if(loaded && duel.fen && g.fen().split(' ')[0] !== duel.fen.split(' ')[0]) loaded = false;
+       }catch(e){ loaded = false; }
+      }
+      if(!loaded && duel.fen) g.load(duel.fen);
       const mv = g.move({ from: pkt.from, to: pkt.to, promotion: pkt.promotion || 'q' });
       if(!mv) return;
+      const elapsedSec = duel.moveCount > 0 ? Math.max(0, Math.floor((Date.now() - Number(duel.lastTickAt || Date.now())) / 1000)) : 0;
+      if(side === 'w') duel.whiteSec = Math.max(0, Number(duel.whiteSec || 0) - elapsedSec);
+      else duel.blackSec = Math.max(0, Number(duel.blackSec || 0) - elapsedSec);
       duel.fen = g.fen();
+      duel.pgn = g.pgn();
       duel.turn = g.turn();
+      duel.moveCount = (Number(duel.moveCount) || 0) + 1;
       duel.lastMove = { from: mv.from, to: mv.to, san: mv.san };
-      duel.moves = Array.isArray(duel.moves) ? duel.moves.concat([mv.san]) : [mv.san];
+      duel.lastTickAt = Date.now();
       if(g.in_checkmate()){
        duel.status = 'finished';
-       duel.winner = (mv.color === 'w') ? 'w' : 'b';
+       duel.winnerSide = side;
+       duel.winnerName = (side === 'w') ? duel.whiteName : duel.blackName;
        duel.reason = 'Skakmat';
       } else if(g.in_draw() || g.in_stalemate() || g.in_threefold_repetition()){
        duel.status = 'finished';
-       duel.winner = 'draw';
+       duel.winnerSide = 'draw';
+       duel.winnerName = 'Remis';
        duel.reason = 'Remis';
       }
       duel.updatedAt = Date.now();
@@ -27012,13 +27284,16 @@ body.member-spectator-3d .stage-wrap{
       }
      }catch(e){}
     });
+
    } else if(pkt.type === 'duel_resign' && !isHostOnlineRecently()){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId) return res;
     fbGet('duels/' + dId).then(async duel => {
      if(!duel || duel.status !== 'playing') return;
+     const winSide = (myC === duel.whiteCode) ? 'b' : 'w';
      duel.status = 'finished';
-     duel.winner = (myC === duel.whiteCode) ? 'b' : 'w';
+     duel.winnerSide = winSide;
+     duel.winnerName = (winSide === 'w') ? duel.whiteName : duel.blackName;
      duel.reason = 'Menyerah';
      duel.updatedAt = Date.now();
      fbLastDuelUpdatedAt = duel.updatedAt;
@@ -27026,6 +27301,20 @@ body.member-spectator-3d .stage-wrap{
      if(typeof handleClientDuelStateUpdate === 'function'){
       handleClientDuelStateUpdate({ type: 'duel_state_update', duel });
      }
+    });
+
+   } else if(pkt.type === 'duel_emote_send' && !isHostOnlineRecently()){
+    const dId = pkt.duelId || fbActiveDuelId;
+    if(!dId) return res;
+    fbPost('duel_emotes/' + dId, {
+     id: pkt.id || ('em_' + Date.now()),
+     duelId: dId,
+     fromCode: myC,
+     fromName: myN,
+     kind: pkt.kind || 'emote',
+     emoji: pkt.emoji || '',
+     label: pkt.label || '',
+     ts: Date.now()
     });
    }
    return res;
