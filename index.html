@@ -12706,6 +12706,58 @@ var currentRoomCode = '';
 var isApplyingRemoteAction = false;
 let processedMsgIds = new Set();
 const myDeviceInstanceId = 'dev-' + Math.random().toString(36).slice(2, 10);
+function getPersistentMemberDeviceId(){
+ try{
+  const k = 'chessStudioMemberDeviceId_v1';
+  let id = localStorage.getItem(k);
+  if(!id){
+   id = 'hp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+   localStorage.setItem(k, id);
+  }
+  return id;
+ }catch(e){
+  return myDeviceInstanceId;
+ }
+}
+const HOST_DEVICE_LOCKS_KEY = 'chessStudioHostDeviceLocks_v1';
+let hostMemberDeviceLocks = {};
+try{
+ hostMemberDeviceLocks = JSON.parse(localStorage.getItem(HOST_DEVICE_LOCKS_KEY) || '{}') || {};
+}catch(e){ hostMemberDeviceLocks = {}; }
+function saveHostMemberDeviceLocks(){
+ try{ localStorage.setItem(HOST_DEVICE_LOCKS_KEY, JSON.stringify(hostMemberDeviceLocks)); }catch(e){}
+}
+function getFbLiveBaseUrl(){
+ const b = (typeof getSavedFirebaseCloudUrl === 'function' && getSavedFirebaseCloudUrl())
+  || 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
+ const rk = String((typeof currentRoomCode !== 'undefined' && currentRoomCode) || (typeof FIXED_MEMBER_ROOM_CODE !== 'undefined' && FIXED_MEMBER_ROOM_CODE) || 'KOKOARENA').replace(/[^A-Za-z0-9_-]/g, '');
+ return `${b}/chessstudio_live_${rk}`;
+}
+function syncDeviceLockToFirebase(code, deviceId, name){
+ const c = String(code || '').trim().toUpperCase();
+ if(!c) return;
+ try{
+  const url = `${getFbLiveBaseUrl()}/device_locks/${encodeURIComponent(c)}.json`;
+  if(deviceId){
+   fetch(url, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ deviceId, code: c, name: name || c, lockedAt: Date.now() })
+   }).catch(() => {});
+  } else {
+   fetch(url, { method: 'DELETE' }).catch(() => {});
+  }
+ }catch(e){}
+}
+async function fetchDeviceLockFromFirebase(code){
+ const c = String(code || '').trim().toUpperCase();
+ if(!c) return null;
+ try{
+  const res = await fetch(`${getFbLiveBaseUrl()}/device_locks/${encodeURIComponent(c)}.json`, { cache: 'no-store' });
+  if(!res.ok) return null;
+  return await res.json();
+ }catch(e){ return null; }
+}
 let localBroadcastChan = null;
 try{ localBroadcastChan = new BroadcastChannel('chess_studio_remote_bus'); }catch(e){}
 
@@ -13236,6 +13288,16 @@ function handleIncomingRemotePacket(data){
      saveHostMemberAvatar(data.memberCode, data.avatar);
     }
     handleHostMemberAuth(data);
+   }
+  } else if(data.type === 'member_logout'){
+   if(remoteRole === 'host' && data.memberCode){
+    const lc = String(data.memberCode).trim().toUpperCase();
+    const lDev = String(data.deviceId || '').trim();
+    if(!hostMemberDeviceLocks[lc] || !lDev || hostMemberDeviceLocks[lc].deviceId === lDev){
+     delete hostMemberDeviceLocks[lc];
+     saveHostMemberDeviceLocks();
+     syncDeviceLockToFirebase(lc, '', '');
+    }
    }
   } else if(data.type === 'member_avatar_update'){
    if(remoteRole === 'host' && typeof saveHostMemberAvatar === 'function'){
@@ -16831,6 +16893,7 @@ function renderMemberUI(){
     <button type="button" class="m-act-btn minus" title="Kurangi -1 jatah main">−1</button>
     <button type="button" class="m-act-btn" title="Edit nama / jatah main">✏️</button>
     <button type="button" class="m-act-btn del" title="Hapus member">🗑️</button>
+    <button type="button" class="m-act-btn unlock-hp-btn" style="border-color:#72fff077;color:#72fff0" title="Reset kunci HP (izinkan ID ini login di HP lain)">🔓 HP</button>
    </div>
   `;
 
@@ -16848,6 +16911,14 @@ function renderMemberUI(){
    }
   });
   const btns = item.querySelectorAll('.m-act-btn');
+  item.querySelector('.unlock-hp-btn')?.addEventListener('click', () => {
+   const c = String(m.code || '').trim().toUpperCase();
+   if(!c) return;
+   delete hostMemberDeviceLocks[c];
+   saveHostMemberDeviceLocks();
+   syncDeviceLockToFirebase(c, '', '');
+   alert(`🔓 Kunci HP untuk ${m.name} (${c}) sudah direset! Sekarang ID ini bisa login di HP baru.`);
+  });
   // 0: Main Putih (-1)
   btns[0].addEventListener('click', () => startGameWithMembers(m.id, ''));
   // 1: Main Hitam (-1)
@@ -17110,7 +17181,7 @@ function lookupMemberStatusByCode(rawCode){
  return { active: false, quota: 0, assigned: false, side: null, isGift: false, name: '', id: '', hostHasMembers: (Array.isArray(memberList) && memberList.length > 0) };
 }
 
-function handleHostMemberAuth(data){
+async function handleHostMemberAuth(data){
  const inputCode = String(data.memberCode || '').trim().toUpperCase();
  const portalType = (data.portalType === 'vip') ? 'vip' : 'match';
  const st = lookupMemberStatusByCode(inputCode);
@@ -17165,6 +17236,33 @@ function handleHostMemberAuth(data){
    }, true);
    return;
   }
+ }
+
+ // v171: Kunci 1 ID = 1 HP (HP pertama terkunci, HP terakhir ditolak!)
+ const incomingDevId = String(data.deviceId || data.senderId || '').trim();
+ let existingLock = hostMemberDeviceLocks[inputCode];
+ if(!existingLock || !existingLock.deviceId){
+  const fbLock = await fetchDeviceLockFromFirebase(inputCode);
+  if(fbLock && fbLock.deviceId){
+   existingLock = fbLock;
+   hostMemberDeviceLocks[inputCode] = fbLock;
+   saveHostMemberDeviceLocks();
+  }
+ }
+ if(existingLock && existingLock.deviceId && incomingDevId && existingLock.deviceId !== incomingDevId){
+  sendRemotePacket({
+   type: 'member_auth_reply',
+   reqId: data.reqId || '',
+   targetDeviceId: data.senderId || '',
+   ok: false,
+   error: '🔒 ID ini sedang digunakan di HP lain! 1 ID hanya untuk 1 HP. Keluar dulu dari HP pertama atau minta Host klik 🔓 Reset HP.'
+  }, true);
+  return;
+ }
+ if(incomingDevId){
+  hostMemberDeviceLocks[inputCode] = { deviceId: incomingDevId, name: st.name || inputCode, lockedAt: Date.now() };
+  saveHostMemberDeviceLocks();
+  syncDeviceLockToFirebase(inputCode, incomingDevId, st.name || inputCode);
  }
 
  sendRemotePacket({
@@ -17394,7 +17492,7 @@ function submitMemberPortalLogin(){
  if(btn) btn.disabled = true;
 
  const sendAuth = () => {
-  sendRemotePacket({ type: 'member_auth', avatar: (typeof getSavedMemberAvatar === 'function' ? getSavedMemberAvatar() : ''), reqId: mpAuthReqId, memberCode, portalType: isVipMemberHubMode ? 'vip' : 'match' }, true);
+  sendRemotePacket({ type: 'member_auth', deviceId: getPersistentMemberDeviceId(), avatar: (typeof getSavedMemberAvatar === 'function' ? getSavedMemberAvatar() : ''), reqId: mpAuthReqId, memberCode, portalType: isVipMemberHubMode ? 'vip' : 'match' }, true);
  };
  sendAuth();
  // Kirim ulang cepat setelah 900ms & 2200ms bila koneksi MQTT/PeerJS baru selesai handshake
@@ -18006,6 +18104,23 @@ function clearMemberPortalSession(){
 }
 
 function exitMemberPortalToLogin(noticeMessage){
+ const _exitingCode = String(mpMyCode || '').trim().toUpperCase();
+ const _myDevId = getPersistentMemberDeviceId();
+ if(_exitingCode){
+  try{
+   if(typeof sendRemotePacket === 'function'){
+    sendRemotePacket({ type: 'member_logout', memberCode: _exitingCode, deviceId: _myDevId }, true);
+   }
+  }catch(e){}
+  try{
+   const lockUrl = `${getFbLiveBaseUrl()}/device_locks/${encodeURIComponent(_exitingCode)}.json`;
+   fetch(lockUrl, { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(cur => {
+    if(!cur || !cur.deviceId || cur.deviceId === _myDevId){
+     fetch(lockUrl, { method: 'DELETE' }).catch(() => {});
+    }
+   }).catch(() => {});
+  }catch(e){}
+ }
  clearMemberPortalSession();
  mpAuthenticated = false;
  mpMyCode = '';
@@ -20327,7 +20442,7 @@ function handleIncomingCloudVault(vault, forceApply){
  if(!vault || vault.type !== 'cloud_vault_state') return;
  if(!forceApply && vault.hostId && vault.hostId === myDeviceInstanceId) return;
 
- const incomingTs = Number(vault.updatedAt || 0);
+ const incomingTs = Math.max(Number(vault.updatedAt || 0), Number(vault.savedAt || 0));
  if(!forceApply && incomingTs && incomingTs <= lastAppliedCloudVaultTs) return;
 
  // Periksa apakah perangkat baru ini masih kosong / data cloud lebih baru
@@ -25773,6 +25888,514 @@ document.getElementById('certPrintBtn')?.addEventListener('click', () => {
  const win = window.open('', '_blank');
  if(!win){ alert('Izinkan pop-up browser untuk mencetak sertifikat.'); return; }
  win.document.write(`<!doctype html><html><head><title>Cetak Sertifikat</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;display:grid;place-items:center;background:#000}img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body><img src="${dataUrl}" onload="window.print();">
+
+<!-- v172: FULL CLOUD-FIRST ENGINE (PERTANDINGAN JADWAL HOST TETAP JALAN SAAT PC MATI LAMPU / DROP + AUTO-SINKRON SAAT PC NYALA) -->
+<script>
+(function(){
+ if(window.__fullCloudFirstV172) return;
+ window.__fullCloudFirstV172 = true;
+
+ const DEFAULT_FB_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
+ function fbBase(){
+  const u = (typeof getSavedFirebaseCloudUrl === 'function' && getSavedFirebaseCloudUrl()) || DEFAULT_FB_URL;
+  return String(u).replace(/\/+$/, '');
+ }
+ function roomKey(){
+  const rc = (typeof currentRoomCode !== 'undefined' && currentRoomCode)
+   || (typeof FIXED_MEMBER_ROOM_CODE !== 'undefined' && FIXED_MEMBER_ROOM_CODE)
+   || 'KOKOARENA';
+  return String(rc).replace(/[^A-Za-z0-9_-]/g, '');
+ }
+ function liveMatchUrl(){
+  return `${fbBase()}/chessstudio_live_${roomKey()}/live_host_match.json`;
+ }
+ function quotaDeductedUrl(mid){
+  return `${fbBase()}/chessstudio_live_${roomKey()}/quota_deducted/${encodeURIComponent(mid)}.json`;
+ }
+ function vaultUrl(){
+  return `${fbBase()}/chessstudio_vault_${roomKey()}.json`;
+ }
+
+ async function readLiveHostMatch(){
+  try{
+   const res = await fetch(liveMatchUrl(), { cache: 'no-store' });
+   if(!res.ok) return null;
+   const d = await res.json();
+   return (d && typeof d === 'object' && d.matchId) ? d : null;
+  }catch(e){ return null; }
+ }
+
+ async function writeLiveHostMatch(obj){
+  try{
+   const res = await fetch(liveMatchUrl(), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(obj)
+   });
+   return res.ok;
+  }catch(e){ return false; }
+ }
+
+ // Potong slot -1x di Cloud Vault saat langkah pertama pertandingan jadwal Host jika PC sedang mati/drop (anti-dobel via quota_deducted/{matchId})
+ async function deductScheduledMatchQuotaInCloud(mObj){
+  if(!mObj || !mObj.matchId) return;
+  const wC = String(mObj.whiteCode || '').trim().toUpperCase();
+  const bC = String(mObj.blackCode || '').trim().toUpperCase();
+  if(!wC && !bC) return;
+  try{
+   const checkRes = await fetch(quotaDeductedUrl(mObj.matchId), { cache: 'no-store' });
+   const already = checkRes.ok ? await checkRes.json() : null;
+   if(already) return;
+   await fetch(quotaDeductedUrl(mObj.matchId), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ts: Date.now(), whiteCode: wC, blackCode: bC, kind: 'host_match' })
+   });
+   const vRes = await fetch(vaultUrl(), { cache: 'no-store' });
+   if(!vRes.ok) return;
+   const vault = await vRes.json();
+   if(!vault || !Array.isArray(vault.memberList)) return;
+   let changed = false;
+   vault.memberList.forEach(m => {
+    const mc = String(m.code || '').trim().toUpperCase();
+    if(mc && (mc === wC || mc === bC)){
+     const curQ = Math.max(0, Number((m.quota !== undefined ? m.quota : m.remaining) || 0));
+     m.quota = Math.max(0, curQ - 1);
+     if(m.remaining !== undefined) m.remaining = m.quota;
+     m.played = (Number(m.played) || 0) + 1;
+     changed = true;
+    }
+   });
+   if(changed){
+    vault.savedAt = Date.now();
+    vault.updatedAt = vault.savedAt;
+    vault.hostId = 'cloud247';
+    await fetch(vaultUrl(), {
+     method: 'PUT',
+     headers: { 'Content-Type': 'application/json' },
+     body: JSON.stringify(vault)
+    });
+   }
+  }catch(e){}
+ }
+
+ // Shared state tracker
+ let cloudHostMatch = null;
+ let cloudHostMatchRev = -1;
+ let cloudHostMatchId = '';
+ let cloudHostSse = null;
+ let cloudHostLastSseAt = 0;
+ let hostBootPullDone = false;
+ let isApplyingCloudHostMatch = false;
+
+ function isMemberPortal(){
+  return (typeof isMemberPortalMode !== 'undefined' && Boolean(isMemberPortalMode));
+ }
+ function isLiveAnalysis(){
+  return (typeof isLiveAnalysisTab !== 'undefined' && Boolean(isLiveAnalysisTab));
+ }
+
+ function buildHostMatchCloudPayload(override){
+  const mm = (typeof activeMemberMatch !== 'undefined' && activeMemberMatch) ? activeMemberMatch : null;
+  if(!mm || (!mm.whiteCode && !mm.blackCode)) return null;
+  const wC = String(mm.whiteCode || '').trim().toUpperCase();
+  const bC = String(mm.blackCode || '').trim().toUpperCase();
+  const ply = (typeof chess !== 'undefined' && chess) ? chess.history().length : 0;
+  const hist = (typeof chess !== 'undefined' && chess) ? chess.history({ verbose: true }) : [];
+  const lm = hist.length ? { from: hist[hist.length - 1].from, to: hist[hist.length - 1].to } : (cloudHostMatch && cloudHostMatch.lastMove ? cloudHostMatch.lastMove : null);
+  const mid = (override && override.matchId) || mm.cloudMatchId || cloudHostMatchId || ('hm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+  mm.cloudMatchId = mid;
+  const nextRev = Math.max(cloudHostMatchRev + 1, ply);
+  return Object.assign({
+   matchId: mid,
+   rev: nextRev,
+   ply,
+   fen: (typeof chess !== 'undefined' && chess) ? chess.fen() : 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+   lastMove: lm,
+   whiteCode: wC,
+   blackCode: bC,
+   whiteName: mm.whiteName || (typeof getActiveWhiteDisplayName === 'function' ? getActiveWhiteDisplayName() : 'Putih'),
+   blackName: mm.blackName || (typeof getActiveBlackDisplayName === 'function' ? getActiveBlackDisplayName() : 'Hitam'),
+   memberMatch: Object.assign({}, mm, { cloudMatchId: mid }),
+   whiteSeconds: Math.max(0, Number(typeof whiteSeconds !== 'undefined' ? whiteSeconds : 300)),
+   blackSeconds: Math.max(0, Number(typeof blackSeconds !== 'undefined' ? blackSeconds : 300)),
+   clockIncrement: Number(typeof clockIncrementSeconds !== 'undefined' ? clockIncrementSeconds : 0),
+   clockStarted: Boolean(typeof clockStarted !== 'undefined' && clockStarted),
+   clockActive: Boolean(typeof clockActive !== 'undefined' && clockActive),
+   paused: Boolean(typeof isMatchPaused !== 'undefined' && isMatchPaused),
+   quotaDeducted: Boolean(mm.quotaDeducted),
+   status: (typeof chess !== 'undefined' && chess && chess.game_over()) ? 'finished' : 'playing',
+   resigned: false,
+   winnerSide: '',
+   winnerName: '',
+   reason: '',
+   updatedAt: Date.now(),
+   updatedBy: 'host'
+  }, override || {});
+ }
+
+ // =========================================================================
+ // A. SISI PC HOST: AUTO-PULL VAULT + LIVE HOST MATCH DARI CLOUD & AUTO-PUSH
+ // =========================================================================
+ function applyCloudHostMatchOnPC(d){
+  if(isMemberPortal() || isLiveAnalysis()) return;
+  if(!d || !d.matchId || !d.fen) return;
+  if(d.status === 'cleared') return;
+
+  const sameMatch = (cloudHostMatchId && cloudHostMatchId === d.matchId);
+  const incomingRev = Number(d.rev) || 0;
+  const incomingPly = Number(d.ply) || 0;
+  const localPly = (typeof chess !== 'undefined' && chess) ? chess.history().length : 0;
+
+  if(sameMatch && incomingRev <= cloudHostMatchRev && incomingPly <= localPly && !d.resigned){
+   return;
+  }
+
+  cloudHostMatch = d;
+  cloudHostMatchId = d.matchId;
+  cloudHostMatchRev = Math.max(cloudHostMatchRev, incomingRev);
+
+  // Jika yang mengupdate adalah Host sendiri & posisi sudah sama, tidak perlu load ulang
+  const curBoardFen = (typeof chess !== 'undefined' && chess) ? chess.fen().split(' ')[0] : '';
+  const incBoardFen = String(d.fen).split(' ')[0];
+  const boardChanged = (curBoardFen !== incBoardFen);
+
+  isApplyingCloudHostMatch = true;
+  try{
+   if(d.memberMatch && typeof activeMemberMatch !== 'undefined'){
+    activeMemberMatch = Object.assign({}, d.memberMatch, { cloudMatchId: d.matchId });
+   }
+   if(typeof chess !== 'undefined' && chess && boardChanged){
+    const prevPieces = curBoardFen.replace(/[^a-zA-Z]/g, '').length;
+    chess.load(d.fen);
+    const newPieces = incBoardFen.replace(/[^a-zA-Z]/g, '').length;
+    if(typeof playChessMoveSound === 'function' && incomingPly > 0){
+     playChessMoveSound(prevPieces > 0 && newPieces < prevPieces, Boolean(chess.in_check()));
+    }
+   }
+   if(typeof whiteSeconds !== 'undefined' && Number.isFinite(Number(d.whiteSeconds))) whiteSeconds = Number(d.whiteSeconds);
+   if(typeof blackSeconds !== 'undefined' && Number.isFinite(Number(d.blackSeconds))) blackSeconds = Number(d.blackSeconds);
+   if(typeof clockIncrementSeconds !== 'undefined' && Number.isFinite(Number(d.clockIncrement))) clockIncrementSeconds = Number(d.clockIncrement);
+   if(typeof clockStarted !== 'undefined') clockStarted = Boolean(d.clockStarted);
+   if(typeof clockActive !== 'undefined') clockActive = Boolean(d.clockActive);
+   if(typeof isMatchPaused !== 'undefined') isMatchPaused = Boolean(d.paused);
+   if(typeof lastClockTick !== 'undefined') lastClockTick = Date.now();
+   if(typeof selected !== 'undefined') selected = null;
+   if(typeof legalTargets !== 'undefined') legalTargets = [];
+
+   if(d.lastMove && d.lastMove.from && d.lastMove.to && typeof lastMove !== 'undefined'){
+    lastMove = { from: d.lastMove.from, to: d.lastMove.to };
+   }
+
+   if(typeof renderPieces === 'function') renderPieces();
+   if(typeof updateUI === 'function') updateUI();
+   if(typeof paintGameClocks === 'function') paintGameClocks();
+   if(typeof syncMemberVsMemberHudUI === 'function') syncMemberVsMemberHudUI();
+
+   if(d.resigned && d.winnerName && typeof showHostMatchResultOverlay === 'function'){
+    const loserSide = d.winnerSide === 'w' ? 'Hitam' : 'Putih';
+    const loserName = d.winnerSide === 'w' ? (d.blackName || 'Hitam') : (d.whiteName || 'Putih');
+    showHostMatchResultOverlay(`${d.winnerName} MENANG!`, `${loserName} (${loserSide}) ${d.reason || 'Menyerah'}`, `${loserName} kalah`);
+   }
+  }catch(e){}
+  isApplyingCloudHostMatch = false;
+ }
+
+ function pushHostMatchToCloud(forceNewId, override){
+  if(isMemberPortal() || isLiveAnalysis()) return;
+  if(isApplyingCloudHostMatch) return;
+  if(!hostBootPullDone && !forceNewId) return;
+  const payload = buildHostMatchCloudPayload(forceNewId ? Object.assign({ matchId: 'hm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), rev: 0 }, override || {}) : override);
+  if(!payload) return;
+  cloudHostMatch = payload;
+  cloudHostMatchId = payload.matchId;
+  cloudHostMatchRev = payload.rev;
+  writeLiveHostMatch(payload);
+ }
+
+ // =========================================================================
+ // B. SISI MEMBER HP: TERIMA & KIRIM LANGKAH LANGSUNG KE CLOUD (ANTI MATI LAMPU PC)
+ // =========================================================================
+ function applyCloudHostMatchOnMember(d){
+  if(!isMemberPortal()) return;
+  if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated || typeof mpMyCode === 'undefined' || !mpMyCode) return;
+  if(!d || !d.matchId || !d.fen) return;
+
+  const myC = String(mpMyCode).trim().toUpperCase();
+  const wC = String(d.whiteCode || '').trim().toUpperCase();
+  const bC = String(d.blackCode || '').trim().toUpperCase();
+  const isMyMatch = (myC && (myC === wC || myC === bC));
+
+  // Jika Firebase aktif & merespons, jangan pernah freeze/blur papan karena PC mati lampu!
+  if(navigator.onLine){
+   if(typeof mpLastPongAt !== 'undefined') mpLastPongAt = Date.now();
+   if(typeof mpServerDropPaused !== 'undefined' && mpServerDropPaused){
+    mpServerDropPaused = false;
+    if(typeof syncMemberPortalCombinedPauseUI === 'function') syncMemberPortalCombinedPauseUI();
+   }
+  }
+
+  if(d.status === 'cleared' || !isMyMatch) return;
+
+  const sameMatch = (cloudHostMatchId && cloudHostMatchId === d.matchId);
+  const incomingRev = Number(d.rev) || 0;
+  const incomingPly = Number(d.ply) || 0;
+  const localPly = (typeof chess !== 'undefined' && chess) ? chess.history().length : 0;
+
+  if(sameMatch && incomingRev <= cloudHostMatchRev && incomingPly <= localPly && !d.resigned && Boolean(d.paused) === Boolean(typeof mpHostManualPaused !== 'undefined' && mpHostManualPaused)){
+   return;
+  }
+
+  const prevBoardFen = (typeof chess !== 'undefined' && chess) ? chess.fen().split(' ')[0] : '';
+  const incBoardFen = String(d.fen).split(' ')[0];
+  const boardChanged = (prevBoardFen !== incBoardFen);
+
+  cloudHostMatch = d;
+  cloudHostMatchId = d.matchId;
+  cloudHostMatchRev = Math.max(cloudHostMatchRev, incomingRev);
+
+  try{
+   const mySideNow = (myC === wC) ? 'w' : 'b';
+   if(typeof mpMySide !== 'undefined') mpMySide = mySideNow;
+   if(typeof mpWhiteName !== 'undefined' && d.whiteName) mpWhiteName = d.whiteName;
+   if(typeof mpBlackName !== 'undefined' && d.blackName) mpBlackName = d.blackName;
+   if(typeof activeMemberMatch !== 'undefined' && d.memberMatch) activeMemberMatch = d.memberMatch;
+
+   if(typeof chess !== 'undefined' && chess && boardChanged){
+    const prevPieces = prevBoardFen.replace(/[^a-zA-Z]/g, '').length;
+    chess.load(d.fen);
+    const newPieces = incBoardFen.replace(/[^a-zA-Z]/g, '').length;
+    if(sameMatch && incomingPly > localPly && typeof playChessMoveSound === 'function'){
+     playChessMoveSound(prevPieces > 0 && newPieces < prevPieces, Boolean(chess.in_check()));
+    }
+   }
+   if(d.lastMove && typeof mpLastMove !== 'undefined') mpLastMove = d.lastMove;
+   if(typeof whiteSeconds !== 'undefined' && Number.isFinite(Number(d.whiteSeconds))) whiteSeconds = Number(d.whiteSeconds);
+   if(typeof blackSeconds !== 'undefined' && Number.isFinite(Number(d.blackSeconds))) blackSeconds = Number(d.blackSeconds);
+   if(typeof clockIncrementSeconds !== 'undefined' && Number.isFinite(Number(d.clockIncrement))) clockIncrementSeconds = Number(d.clockIncrement);
+   if(typeof clockStarted !== 'undefined') clockStarted = Boolean(d.clockStarted);
+   if(typeof clockActive !== 'undefined') clockActive = Boolean(d.clockActive);
+   if(typeof lastClockTick !== 'undefined') lastClockTick = Date.now();
+   if(typeof mpSelectedSq !== 'undefined') mpSelectedSq = null;
+   if(typeof mpLegalTargets !== 'undefined') mpLegalTargets = [];
+
+   if(typeof mpHostManualPaused !== 'undefined'){
+    mpHostManualPaused = Boolean(d.paused);
+    if(typeof syncMemberPortalCombinedPauseUI === 'function') syncMemberPortalCombinedPauseUI();
+   }
+
+   if(typeof paintMemberPortalPlayersAndClocks === 'function') paintMemberPortalPlayersAndClocks();
+   if(typeof renderMemberPortalBoard === 'function') renderMemberPortalBoard();
+
+   if(d.resigned && d.winnerName && typeof mpResigned !== 'undefined' && !mpResigned){
+    mpResigned = true;
+    if(typeof clockActive !== 'undefined') clockActive = false;
+    if(typeof showMemberWinOverlay === 'function'){
+     showMemberWinOverlay(d.winnerName, d.reason || 'Lawan Menyerah');
+    }
+   }
+
+   // Jika member sedang di dashboard VIP & ada panggilan pertandingan aktif dari Cloud, tandai tombol Main aktif
+   if(typeof mpAssignedSide !== 'undefined'){
+    mpAssignedSide = mySideNow;
+    if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
+   }
+  }catch(e){}
+ }
+
+ // =========================================================================
+ // C. SSE STREAM REAL-TIME UNTUK live_host_match (HOST PC & MEMBER HP)
+ // =========================================================================
+ function ensureLiveHostMatchStream(){
+  if(isLiveAnalysis()) return;
+  if(cloudHostSse) return;
+  if(typeof EventSource === 'undefined') return;
+  try{
+   const es = new EventSource(liveMatchUrl());
+   cloudHostSse = es;
+   const onMsg = (ev) => {
+    try{
+     const parsed = JSON.parse(ev.data || '{}');
+     if(!parsed) return;
+     cloudHostLastSseAt = Date.now();
+     const data = (parsed.path === '/' && parsed.data && typeof parsed.data === 'object') ? parsed.data : null;
+     if(data && data.matchId){
+      if(isMemberPortal()) applyCloudHostMatchOnMember(data);
+      else applyCloudHostMatchOnPC(data);
+     }
+    }catch(e){}
+   };
+   es.addEventListener('put', onMsg);
+   es.addEventListener('patch', () => {
+    readLiveHostMatch().then(d => {
+     if(!d) return;
+     if(isMemberPortal()) applyCloudHostMatchOnMember(d);
+     else applyCloudHostMatchOnPC(d);
+    });
+   });
+   es.onerror = () => {
+    try{ es.close(); }catch(e){}
+    if(cloudHostSse === es) cloudHostSse = null;
+    setTimeout(() => ensureLiveHostMatchStream(), 3500);
+   };
+  }catch(e){}
+ }
+
+ // =========================================================================
+ // D. HOOK KE FUNGSI EKSISTING TANPA MENGUBAH LOGIKA ASLINYA
+ // =========================================================================
+
+ // 1. Host: saat menjadwalkan pertandingan baru (startGameWithMembers)
+ if(!isMemberPortal() && typeof window.startGameWithMembers === 'function'){
+  const _v172OrigStart = window.startGameWithMembers;
+  window.startGameWithMembers = function(){
+   const r = _v172OrigStart.apply(this, arguments);
+   setTimeout(() => pushHostMatchToCloud(true, { status: 'playing', resigned: false, paused: false }), 120);
+   return r;
+  };
+ }
+
+ // 2. Host: saat menyelesaikan pertandingan (finishMemberMatchAndFindNew)
+ if(!isMemberPortal() && typeof window.finishMemberMatchAndFindNew === 'function'){
+  const _v172OrigFinish = window.finishMemberMatchAndFindNew;
+  window.finishMemberMatchAndFindNew = function(){
+   const prevId = cloudHostMatchId;
+   const r = _v172OrigFinish.apply(this, arguments);
+   cloudHostMatch = null;
+   cloudHostMatchId = '';
+   cloudHostMatchRev = -1;
+   if(prevId){
+    writeLiveHostMatch({ matchId: prevId, status: 'cleared', rev: 999999, updatedAt: Date.now(), updatedBy: 'host' });
+   }
+   return r;
+  };
+ }
+
+ // 3. Bungkus sendRemotePacket untuk sinkron otomatis Host <-> Cloud & Member <-> Cloud
+ if(typeof window.sendRemotePacket === 'function'){
+  const _v172OrigSend = window.sendRemotePacket;
+  window.sendRemotePacket = function(pkt, allowDuringApply){
+   const r = _v172OrigSend.apply(this, arguments);
+   if(!pkt || typeof pkt !== 'object') return r;
+
+   if(!isMemberPortal() && !isLiveAnalysis()){
+    // HOST PC mengirim state_sync / pause / langkah ke Cloud
+    if(pkt.type === 'state_sync' || pkt.type === 'member_move' || pkt.type === 'member_resign' || (pkt.type === 'cmd' && pkt.cmd === 'pauseClock')){
+     setTimeout(() => pushHostMatchToCloud(false), 60);
+    }
+   } else if(isMemberPortal()){
+    // MEMBER HP mengirim langkah atau menyerah langsung ke Cloud live_host_match!
+    const myC = String((typeof mpMyCode !== 'undefined' && mpMyCode) || pkt.memberCode || '').trim().toUpperCase();
+    if(pkt.type === 'member_move' && myC){
+     const base = cloudHostMatch ? Object.assign({}, cloudHostMatch) : {
+      matchId: cloudHostMatchId || ('hm_' + Date.now()),
+      rev: Math.max(0, cloudHostMatchRev),
+      whiteCode: (typeof mpMySide !== 'undefined' && mpMySide === 'w') ? myC : '',
+      blackCode: (typeof mpMySide !== 'undefined' && mpMySide === 'b') ? myC : '',
+      whiteName: (typeof mpWhiteName !== 'undefined' ? mpWhiteName : 'Putih'),
+      blackName: (typeof mpBlackName !== 'undefined' ? mpBlackName : 'Hitam')
+     };
+     const newPly = (typeof chess !== 'undefined' && chess) ? Math.max((Number(base.ply) || 0) + 1, chess.history().length) : ((Number(base.ply) || 0) + 1);
+     const nextRev = Math.max((Number(base.rev) || 0) + 1, cloudHostMatchRev + 1);
+     base.rev = nextRev;
+     base.ply = newPly;
+     base.fen = (typeof chess !== 'undefined' && chess) ? chess.fen() : base.fen;
+     base.lastMove = { from: pkt.from, to: pkt.to };
+     base.whiteSeconds = Math.max(0, Number(typeof whiteSeconds !== 'undefined' ? whiteSeconds : (base.whiteSeconds || 300)));
+     base.blackSeconds = Math.max(0, Number(typeof blackSeconds !== 'undefined' ? blackSeconds : (base.blackSeconds || 300)));
+     base.clockStarted = Boolean(typeof clockStarted !== 'undefined' ? clockStarted : true);
+     base.clockActive = Boolean(typeof clockActive !== 'undefined' ? clockActive : true);
+     base.status = (typeof chess !== 'undefined' && chess && chess.game_over()) ? 'finished' : 'playing';
+     base.updatedAt = Date.now();
+     base.updatedBy = myC;
+
+     cloudHostMatch = base;
+     cloudHostMatchId = base.matchId;
+     cloudHostMatchRev = nextRev;
+     writeLiveHostMatch(base);
+
+     // Potong slot -1x di Cloud Vault pada langkah pertama jika belum dipotong
+     if(!base.quotaDeducted && newPly >= 1){
+      base.quotaDeducted = true;
+      deductScheduledMatchQuotaInCloud(base);
+     }
+    } else if(pkt.type === 'member_resign' && myC && cloudHostMatch){
+     const base = Object.assign({}, cloudHostMatch);
+     const winSide = (pkt.side === 'w') ? 'b' : 'w';
+     base.rev = Math.max((Number(base.rev) || 0) + 1, cloudHostMatchRev + 1);
+     base.status = 'finished';
+     base.resigned = true;
+     base.clockActive = false;
+     base.winnerSide = winSide;
+     base.winnerName = (winSide === 'w') ? (base.whiteName || 'Putih') : (base.blackName || 'Hitam');
+     base.reason = 'Menyerah';
+     base.updatedAt = Date.now();
+     base.updatedBy = myC;
+     cloudHostMatch = base;
+     cloudHostMatchRev = base.rev;
+     writeLiveHostMatch(base);
+    }
+   }
+   return r;
+  };
+ }
+
+ // =========================================================================
+ // E. INISIALISASI OTOMATIS: BOOT SYNC + RECONNECT SYNC (MATI LAMPU / DROP)
+ // =========================================================================
+ async function runFullCloudSyncNow(){
+  if(isLiveAnalysis()) return;
+  if(!isMemberPortal()){
+   // PC HOST: 1) Tarik Vault terbaru dari Cloud (slot main, ELO, member, bagan)
+   if(typeof pullVaultFromFirebase === 'function'){
+    try{ await pullVaultFromFirebase(false); }catch(e){}
+   }
+   // 2) Tarik pertandingan jadwal Host yang sedang berlangsung di Cloud
+   const lm = await readLiveHostMatch();
+   if(lm && lm.status === 'playing'){
+    applyCloudHostMatchOnPC(lm);
+   }
+   hostBootPullDone = true;
+   ensureLiveHostMatchStream();
+  } else {
+   // MEMBER HP: Tarik pertandingan jadwal Host jika sedang login
+   if(typeof mpAuthenticated !== 'undefined' && mpAuthenticated){
+    const lm = await readLiveHostMatch();
+    if(lm) applyCloudHostMatchOnMember(lm);
+    ensureLiveHostMatchStream();
+   }
+  }
+ }
+
+ // Jalankan otomatis saat buka PC / HP
+ setTimeout(() => { runFullCloudSyncNow(); }, 650);
+ // Safety fallback agar Host tidak pernah terblokir push jika offline saat boot
+ setTimeout(() => { hostBootPullDone = true; }, 3200);
+
+ // Saat internet PC / HP baru menyala lagi setelah mati lampu / drop
+ window.addEventListener('online', () => {
+  setTimeout(() => runFullCloudSyncNow(), 900);
+ });
+
+ // Poll pengaman ringan (jaga sinkron jika SSE sempat terputus di jaringan seluler / WiFi)
+ setInterval(() => {
+  if(isLiveAnalysis()) return;
+  if(!navigator.onLine) return;
+  if(!isMemberPortal()){
+   // PC Host: cek apakah ada update Cloud Vault baru (misal slot terpotong di Cloud) & pastikan SSE aktif
+   if(typeof pullVaultFromFirebase === 'function') pullVaultFromFirebase(false);
+   if(!cloudHostSse || (Date.now() - cloudHostLastSseAt) > 15000){
+    readLiveHostMatch().then(lm => { if(lm) applyCloudHostMatchOnPC(lm); });
+   }
+  } else if(typeof mpAuthenticated !== 'undefined' && mpAuthenticated){
+   ensureLiveHostMatchStream();
+   if(!cloudHostSse || (Date.now() - cloudHostLastSseAt) > 8000){
+    readLiveHostMatch().then(lm => { if(lm) applyCloudHostMatchOnMember(lm); });
+   }
+  }
+ }, 4000);
+})();
+</script>
 </body></html>`);
  win.document.close();
 });
@@ -27152,6 +27775,28 @@ body.member-spectator-3d .stage-wrap{
   const foundQuota = getMemberQuotaNum(found);
   const foundElo = Number(found.elo || 1000);
 
+  // v171: Kunci 1 ID = 1 HP di Cloud 24 Jam (yang login terakhir ditolak!)
+  const myDevId = (typeof getPersistentMemberDeviceId === 'function') ? getPersistentMemberDeviceId() : myDeviceInstanceId;
+  const existingLock = await fbGet('device_locks/' + code);
+  if(existingLock && existingLock.deviceId && existingLock.deviceId !== myDevId){
+   if(typeof handleClientMemberAuthReply === 'function'){
+    handleClientMemberAuthReply({
+     type: 'member_auth_reply',
+     reqId: pkt.reqId || '',
+     targetDeviceId: myDeviceInstanceId,
+     ok: false,
+     error: '🔒 ID ini sedang digunakan di HP lain! 1 ID hanya untuk 1 HP. Keluar dulu dari HP pertama atau minta Host klik 🔓 HP.'
+    });
+   }
+   return;
+  }
+  await fbPut('device_locks/' + code, {
+   deviceId: myDevId,
+   code,
+   name: found.name || code,
+   lockedAt: Date.now()
+  });
+
   const reply = {
    type: 'member_auth_reply',
    reqId: pkt.reqId || '',
@@ -27392,7 +28037,7 @@ body.member-spectator-3d .stage-wrap{
      fbPut('challenges/' + myC + '/' + cid + '/status', 'rejected');
     }
 
-   } else if(pkt.type === 'secret_setup_submit' && !isHostOnlineRecently()){
+   } else if(pkt.type === 'secret_setup_submit' && (!isHostOnlineRecently() || (fbActiveSecretId && fbActiveSecretId === (pkt.sessionId || fbActiveSecretId)))){
     const sid = pkt.sessionId || fbActiveSecretId;
     if(!sid || !myC) return res;
     fbGet('secret_sessions/' + sid).then(async sess => {
@@ -27460,7 +28105,7 @@ body.member-spectator-3d .stage-wrap{
      }
     });
 
-   } else if(pkt.type === 'duel_move' && !isHostOnlineRecently()){
+   } else if(pkt.type === 'duel_move' && (!isHostOnlineRecently() || (fbActiveDuelId && fbActiveDuelId === (pkt.duelId || fbActiveDuelId)))){
     // ZERO-GET INSTANT PUT: langsung kirim state mpCurrentDuel terbaru ke Firebase (0ms delay + 0% clock skew!)
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId || typeof mpCurrentDuel === 'undefined' || !mpCurrentDuel || mpCurrentDuel.id !== dId) return res;
@@ -27496,6 +28141,8 @@ body.member-spectator-3d .stage-wrap{
        });
        if(changed){
         vault.savedAt = Date.now();
+        vault.updatedAt = vault.savedAt;
+        vault.hostId = 'cloud247';
         await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, {
          method: 'PUT',
          headers: { 'Content-Type': 'application/json' },
@@ -27529,7 +28176,7 @@ body.member-spectator-3d .stage-wrap{
      }
     });
 
-   } else if(pkt.type === 'duel_timeout' && !isHostOnlineRecently()){
+   } else if(pkt.type === 'duel_timeout' && (!isHostOnlineRecently() || (fbActiveDuelId && fbActiveDuelId === (pkt.duelId || fbActiveDuelId)))){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId || typeof mpCurrentDuel === 'undefined' || !mpCurrentDuel || mpCurrentDuel.id !== dId) return res;
     if(mpCurrentDuel.status !== 'playing') return res;
@@ -27546,7 +28193,7 @@ body.member-spectator-3d .stage-wrap{
      applyIncomingFirebaseDuel(payload, myC);
     });
 
-   } else if(pkt.type === 'duel_resign' && !isHostOnlineRecently()){
+   } else if(pkt.type === 'duel_resign' && (!isHostOnlineRecently() || (fbActiveDuelId && fbActiveDuelId === (pkt.duelId || fbActiveDuelId)))){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId) return res;
     fbGet('duels/' + dId).then(async duelRaw => {
@@ -27564,7 +28211,7 @@ body.member-spectator-3d .stage-wrap{
      applyIncomingFirebaseDuel(duel, myC);
     });
 
-   } else if(pkt.type === 'duel_emote_send' && !isHostOnlineRecently()){
+   } else if(pkt.type === 'duel_emote_send' && (!isHostOnlineRecently() || (fbActiveDuelId && fbActiveDuelId === (pkt.duelId || fbActiveDuelId)))){
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId) return res;
     fbPost('duel_emotes/' + dId, {
