@@ -4709,6 +4709,170 @@ body.member-spectator-3d .host-corner-dock{
 }
 </style>
 
+
+<style>
+/* v180: Layar Kecil 3D Live Duel (Real Three.js 3D Mini-Board di Dalam Layar 3D Host — Kanan, Stack Vertikal) */
+body.member-portal-active .host-live-pip-dock,
+body.member-spectator-3d .host-live-pip-dock{
+ display:none!important;
+}
+.host-live-pip-dock{
+ position:absolute;
+ z-index:15;
+ top:198px;
+ right:12px;
+ bottom:72px;
+ width:196px;
+ display:flex;
+ flex-direction:column;
+ gap:8px;
+ overflow-y:auto;
+ overflow-x:hidden;
+ padding:2px;
+ pointer-events:none;
+ scrollbar-width:thin;
+}
+.host-live-pip-dock[hidden]{display:none!important}
+.pip-card{
+ pointer-events:auto;
+ display:flex;
+ flex-direction:column;
+ border-radius:12px;
+ background:transparent;
+ border:2px solid rgba(248,113,113,.85);
+ box-shadow:0 8px 24px rgba(0,0,0,.72), 0 0 14px rgba(248,113,113,.2);
+ cursor:pointer;
+ transition:transform .14s ease, border-color .14s ease, box-shadow .14s ease;
+ user-select:none;
+ overflow:hidden;
+ flex:0 0 auto;
+}
+.pip-card:hover{
+ transform:translateX(-2px);
+ border-color:#ffd166;
+ box-shadow:0 10px 28px rgba(0,0,0,.88), 0 0 18px rgba(255,209,102,.35);
+}
+.pip-card.is-host-main{
+ border-color:rgba(114,255,240,.88);
+ box-shadow:0 8px 24px rgba(0,0,0,.72), 0 0 14px rgba(114,255,240,.24);
+}
+.pip-top-chrome,
+.pip-bot-chrome{
+ background:linear-gradient(155deg, rgba(12,22,36,.94), rgba(7,12,20,.96));
+ padding:4px 6px;
+ display:flex;
+ flex-direction:column;
+ gap:2px;
+}
+.pip-top-chrome{
+ border-bottom:1px solid rgba(255,255,255,.12);
+}
+.pip-bot-chrome{
+ border-top:1px solid rgba(255,255,255,.12);
+}
+.pip-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:4px;
+}
+.pip-badge{
+ font-size:9px;
+ font-weight:900;
+ letter-spacing:.05em;
+ padding:2px 6px;
+ border-radius:999px;
+ background:rgba(185,28,28,.92);
+ color:#fff;
+ border:1px solid #f87171;
+ white-space:nowrap;
+}
+.pip-card.is-host-main .pip-badge{
+ background:rgba(14,116,144,.92);
+ border-color:#72fff0;
+ color:#e0f2fe;
+}
+.pip-close-btn{
+ width:19px;
+ height:19px;
+ border-radius:6px;
+ border:1px solid rgba(255,107,107,.55);
+ background:#3a181c;
+ color:#ffaaa5;
+ font-size:10px;
+ font-weight:900;
+ line-height:1;
+ display:grid;
+ place-items:center;
+ cursor:pointer;
+ padding:0;
+}
+.pip-close-btn:hover{background:#dc2626;color:#fff}
+.pip-player-row{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:4px;
+ font-size:10px;
+ font-weight:800;
+ color:#f1f5f9;
+ padding:1px 1px;
+}
+.pip-p-name{
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ min-width:0;
+ flex:1;
+}
+.pip-p-clk{
+ font-family:monospace;
+ font-size:10px;
+ font-weight:900;
+ color:#72fff0;
+ background:#071018;
+ padding:1px 4px;
+ border-radius:4px;
+ border:1px solid rgba(255,255,255,.15);
+ flex:0 0 auto;
+}
+.pip-p-clk.active{
+ color:#ffd166;
+ border-color:#ffd166aa;
+}
+/* Jendela transparan agar papan 3D Three.js di WebGL canvas tampil penuh & tajam di dalam kartu! */
+.pip-board-3d-window{
+ width:100%;
+ aspect-ratio:4/3;
+ background:transparent!important;
+ position:relative;
+ pointer-events:none;
+}
+.pip-foot{
+ font-size:9px;
+ font-weight:800;
+ text-align:center;
+ color:#ffd166;
+ opacity:.92;
+ letter-spacing:.02em;
+}
+@media (max-width:720px){
+ .host-live-pip-dock{
+  position:relative!important;
+  top:auto!important;right:auto!important;bottom:auto!important;
+  width:100%!important;
+  flex-direction:row!important;
+  overflow-x:auto!important;
+  overflow-y:hidden!important;
+  order:8!important;
+  padding:4px 0!important;
+ }
+ .pip-card{
+  flex:0 0 166px!important;
+  width:166px!important;
+ }
+}
+</style>
 </head>
 <body>
 <script>
@@ -5033,7 +5197,7 @@ body.member-spectator-3d .host-corner-dock{
   <small class="note" id="authChangeStatus" style="display:block;margin-top:7px">User &amp; password tersimpan aman di perangkat ini dan tertutup saat diketik agar aman waktu live.</small>
  </div>
 </aside>
-<section class="stage-wrap"><div id="stage"></div><div class="piece-drawer" id="pieceDrawer"><div class="drawer-head"><span>LACI BIDAK · PILIH BIDAK LALU KLIK PETAK</span><span id="drawerSelection">Belum dipilih</span></div><div class="drawer-rows"><div class="drawer-row"><span class="drawer-label">PUTIH</span><button class="drawer-piece" data-piece="wK">♔</button><button class="drawer-piece" data-piece="wQ">♕</button><button class="drawer-piece" data-piece="wR">♖</button><button class="drawer-piece" data-piece="wB">♗</button><button class="drawer-piece" data-piece="wN">♘</button><button class="drawer-piece" data-piece="wP">♙</button></div><div class="drawer-row"><span class="drawer-label">HITAM</span><button class="drawer-piece black-piece" data-piece="bK">♚</button><button class="drawer-piece black-piece" data-piece="bQ">♛</button><button class="drawer-piece black-piece" data-piece="bR">♜</button><button class="drawer-piece black-piece" data-piece="bB">♝</button><button class="drawer-piece black-piece" data-piece="bN">♞</button><button class="drawer-piece black-piece" data-piece="bP">♟︎</button><div class="drawer-actions"><button class="btn alt" id="deleteSinglePieceBtn" type="button" style="border-color:#e36b6566;color:#ffaaa5">🗑️ Hapus Bidak</button><button class="btn alt" id="clearDraft" type="button">Kosongkan</button></div></div></div></div>
+<section class="stage-wrap"><div id="stage"></div><div class="host-live-pip-dock" id="hostLivePipDock" hidden></div><div class="piece-drawer" id="pieceDrawer"><div class="drawer-head"><span>LACI BIDAK · PILIH BIDAK LALU KLIK PETAK</span><span id="drawerSelection">Belum dipilih</span></div><div class="drawer-rows"><div class="drawer-row"><span class="drawer-label">PUTIH</span><button class="drawer-piece" data-piece="wK">♔</button><button class="drawer-piece" data-piece="wQ">♕</button><button class="drawer-piece" data-piece="wR">♖</button><button class="drawer-piece" data-piece="wB">♗</button><button class="drawer-piece" data-piece="wN">♘</button><button class="drawer-piece" data-piece="wP">♙</button></div><div class="drawer-row"><span class="drawer-label">HITAM</span><button class="drawer-piece black-piece" data-piece="bK">♚</button><button class="drawer-piece black-piece" data-piece="bQ">♛</button><button class="drawer-piece black-piece" data-piece="bR">♜</button><button class="drawer-piece black-piece" data-piece="bB">♝</button><button class="drawer-piece black-piece" data-piece="bN">♞</button><button class="drawer-piece black-piece" data-piece="bP">♟︎</button><div class="drawer-actions"><button class="btn alt" id="deleteSinglePieceBtn" type="button" style="border-color:#e36b6566;color:#ffaaa5">🗑️ Hapus Bidak</button><button class="btn alt" id="clearDraft" type="button">Kosongkan</button></div></div></div></div>
 <button type="button" class="clean-screen-exit-btn" id="exitCleanScreenBtn" hidden>⚙️ Tampilkan Menu Samping</button>
 
 <div class="remote-modal" id="remoteModal" hidden>
@@ -10274,6 +10438,12 @@ Silakan gerakkan bidak HITAM lagi untuk meng-konter!`;
 
 function onBoardClick(e){
  if(typeof mpSpectator3DMode !== 'undefined' && mpSpectator3DMode) return;
+ if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId){
+  if(typeof window.restoreHostMainMatchTo3D === 'function'){
+   window.restoreHostMainMatchTo3D(true);
+  }
+  return;
+ }
  if(currentChessMode === 'play' && typeof isMatchPaused !== 'undefined' && isMatchPaused) return;
  if(aiBusy) return;
  if(!isLiveAnalysisTab && currentChessMode === 'play' && document.getElementById('vsAI')?.checked){
@@ -10623,7 +10793,7 @@ function animate(){
  }
  // Denyut lembut pada sorotan skak agar mudah terlihat.
  if(mat.check)mat.check.opacity=0.34+0.16*(0.5+0.5*Math.sin(now/180));
- if(camera && !isRemote2DClientActive()){updateCamera();renderer.render(scene,camera);if(typeof updateMemberVsMemberCardPositions==='function')updateMemberVsMemberCardPositions();}
+ if(camera && !isRemote2DClientActive()){updateCamera();renderer.render(scene,camera);if(typeof window.renderHostLive3DPipViewports==='function')window.renderHostLive3DPipViewports();if(typeof updateMemberVsMemberCardPositions==='function')updateMemberVsMemberCardPositions();}
 }
 
 const deleteSinglePieceBtn = document.getElementById('deleteSinglePieceBtn');
@@ -16751,6 +16921,10 @@ function escapeHtmlMember(str){
 }
 
 function getActiveWhiteDisplayName(){
+ if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId && typeof hostMemberDuels !== 'undefined' && Array.isArray(hostMemberDuels)){
+  const _bd = hostMemberDuels.find(d => d && d.id === hostBroadcastDuelId);
+  if(_bd && _bd.whiteName) return _bd.whiteName;
+ }
  if(activeMemberMatch && activeMemberMatch.whiteName) return activeMemberMatch.whiteName;
  const mwIn = document.getElementById('matchWhiteNameInput');
  const m1 = mwIn ? mwIn.value.trim() : '';
@@ -16759,6 +16933,10 @@ function getActiveWhiteDisplayName(){
 }
 
 function getActiveBlackDisplayName(){
+ if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId && typeof hostMemberDuels !== 'undefined' && Array.isArray(hostMemberDuels)){
+  const _bd = hostMemberDuels.find(d => d && d.id === hostBroadcastDuelId);
+  if(_bd && _bd.blackName) return _bd.blackName;
+ }
  if(activeMemberMatch && activeMemberMatch.blackName) return activeMemberMatch.blackName;
  const mbIn = document.getElementById('matchBlackNameInput');
  const m2 = mbIn ? mbIn.value.trim() : '';
@@ -17341,6 +17519,10 @@ function handleHostMemberMove(data){
  const movingP = chess.get(data.from);
  if(!movingP || movingP.color !== allowedSide) return;
 
+ if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId && typeof window.applyBackgroundHostMemberMove === 'function'){
+  window.applyBackgroundHostMemberMove(data);
+  return;
+ }
  isApplyingRemoteAction = false;
  if(data && data.incApplied){
   window.__skipNextHostClockInc = true;
@@ -19959,7 +20141,9 @@ function updateMemberVsMemberCardPositions(){
  const bh = bCard.offsetHeight || 50;
  const ww = wCard.offsetWidth || 220;
  const wh = wCard.offsetHeight || 50;
- const maxW = wrapRect.width;
+ const pipDockEl = document.getElementById('hostLivePipDock');
+ const pipReserve = (pipDockEl && !pipDockEl.hidden && pipDockEl.children.length > 0) ? 216 : 0;
+ const maxW = Math.max(260, wrapRect.width - pipReserve);
  const maxH = wrapRect.height;
  const pad = 10;
 
@@ -20046,7 +20230,12 @@ function syncMemberVsMemberHudUI(){
  const mvmWAv = document.getElementById('mvmWhiteAvatar');
  const mvmBAv = document.getElementById('mvmBlackAvatar');
 
- const mm = (typeof activeMemberMatch !== 'undefined' && activeMemberMatch) ? activeMemberMatch : null;
+ const _bDuel = (typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId && typeof hostMemberDuels !== 'undefined' && Array.isArray(hostMemberDuels))
+  ? hostMemberDuels.find(d => d && d.id === hostBroadcastDuelId)
+  : null;
+ const mm = _bDuel
+  ? { whiteName: _bDuel.whiteName, blackName: _bDuel.blackName, whiteCode: _bDuel.whiteCode, blackCode: _bDuel.blackCode, whiteIsGift: false, blackIsGift: false }
+  : ((typeof activeMemberMatch !== 'undefined' && activeMemberMatch) ? activeMemberMatch : null);
  const mwIn = document.getElementById('matchWhiteNameInput');
  const mbIn = document.getElementById('matchBlackNameInput');
  const wTyped = mwIn ? mwIn.value.trim() : '';
@@ -20055,8 +20244,8 @@ function syncMemberVsMemberHudUI(){
  const bCustom = (bTyped && bTyped !== 'Member Hitam') ? bTyped : '';
  const wName = (mm && mm.whiteName) ? mm.whiteName : (wCustom || 'Menunggu Pemain...');
  const bName = (mm && mm.blackName) ? mm.blackName : (bCustom || 'Menunggu Pemain...');
- if(mm && mm.whiteName && mwIn && (!wTyped || wTyped === 'Member Putih')) mwIn.value = mm.whiteName;
- if(mm && mm.blackName && mbIn && (!bTyped || bTyped === 'Member Hitam')) mbIn.value = mm.blackName;
+ if(!_bDuel && mm && mm.whiteName && mwIn && (!wTyped || wTyped === 'Member Putih')) mwIn.value = mm.whiteName;
+ if(!_bDuel && mm && mm.blackName && mbIn && (!bTyped || bTyped === 'Member Hitam')) mbIn.value = mm.blackName;
 
  const _mvmWElo = (mm && mm.whiteCode && !mm.whiteIsGift && typeof window.getHostMemberEloByCode === 'function') ? window.getHostMemberEloByCode(mm.whiteCode) : (typeof window.getAnyMemberElo === 'function' ? window.getAnyMemberElo('', wName) : null);
  const _mvmBElo = (mm && mm.blackCode && !mm.blackIsGift && typeof window.getHostMemberEloByCode === 'function') ? window.getHostMemberEloByCode(mm.blackCode) : (typeof window.getAnyMemberElo === 'function' ? window.getAnyMemberElo('', bName) : null);
@@ -21146,14 +21335,7 @@ function syncBroadcastDuelToHost3D(duel, mv, clockOnly){
   clockActive = (duel.status === 'playing' && duel.moveCount > 0);
   lastClockTick = Date.now();
 
-  const mwIn = document.getElementById('matchWhiteNameInput');
-  const mbIn = document.getElementById('matchBlackNameInput');
-  if(mwIn) mwIn.value = duel.whiteName;
-  if(mbIn) mbIn.value = duel.blackName;
-  if(typeof activeMemberMatch !== 'undefined' && activeMemberMatch){
-   activeMemberMatch.whiteName = duel.whiteName;
-   activeMemberMatch.blackName = duel.blackName;
-  }
+  // v179: JANGAN timpa activeMemberMatch / input nama Host agar nama tidak bolak-balik!
 
   if(mv && typeof renderPiecesWithMoveAnimation === 'function'){
    renderPiecesWithMoveAnimation(mv.from, mv.to);
@@ -27930,7 +28112,7 @@ body.member-spectator-3d .stage-wrap{
  if(window.__fullCloudFirstV172) return;
  window.__fullCloudFirstV172 = true;
 
- const APP_BUILD_VERSION = 178;
+ const APP_BUILD_VERSION = 180;
  window.APP_BUILD_VERSION = APP_BUILD_VERSION;
 
  const DEFAULT_FB_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -28217,6 +28399,17 @@ body.member-spectator-3d .stage-wrap{
   if(isMemberPortal() || isLiveAnalysis()) return;
   if(!d || !d.matchId || !d.fen) return;
   if(d.status === 'cleared') return;
+
+  // v179: Jika Duel Member sedang dibesarkan di 3D, simpan update Papan Utama Host di latar belakang!
+  if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId){
+   cloudHostMatch = d;
+   cloudHostMatchId = d.matchId;
+   cloudHostMatchRev = Math.max(cloudHostMatchRev, Number(d.rev) || 0);
+   if(typeof window.updateSavedHostMainFromCloud === 'function'){
+    window.updateSavedHostMainFromCloud(d);
+   }
+   return;
+  }
 
   const sameMatch = (cloudHostMatchId && cloudHostMatchId === d.matchId);
   const incomingRev = Number(d.rev) || 0;
@@ -28705,6 +28898,624 @@ body.member-spectator-3d .stage-wrap{
    }
   }
  }, 4000);
+})();
+</script>
+
+<!-- v180: REAL 3D MINI-BOARD PIP DOCK KANAN (THREE.JS MULTI-VIEWPORT) + SWAP 3D BESAR + ISOLASI NAMA -->
+<script>
+(function(){
+ if(window.__hostMultiPipV179) return;
+ window.__hostMultiPipV179 = true;
+
+ window.hostPipDuelIds = [];
+ window._savedHostMainMatchState = null;
+
+ // Cache mini 3D scenes: Map<pipId, { scene, camera, piecesGroup, hlGroup, lastFen, lastMoveKey, lastStyle }>
+ const mini3DCache = new Map();
+
+ function isHostApp(){
+  if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode) return false;
+  if(typeof isLiveAnalysisTab !== 'undefined' && isLiveAnalysisTab) return false;
+  return true;
+ }
+
+ function safeFmtClock(sec){
+  if(typeof fmtClock === 'function') return fmtClock(sec);
+  const s = Math.max(0, Math.ceil(Number(sec) || 0));
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+ }
+
+ function safeEsc(str){
+  return String(str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ }
+
+ // Bangun scene 3D mini (papan 3D kayu/emas + pencahayaan + kamera 3D perspektif)
+ function createMini3DEntry(){
+  const s = new THREE.Scene();
+  s.background = new THREE.Color(0x0b1522);
+
+  s.add(new THREE.HemisphereLight(0xfff6e8, 0x4a3d31, 2.3));
+  const kLight = new THREE.DirectionalLight(0xffeacc, 3.1);
+  kLight.position.set(-6, 14, 8);
+  s.add(kLight);
+  const rLight = new THREE.DirectionalLight(0xa8ccf0, 1.75);
+  rLight.position.set(7, 9, -7);
+  s.add(rLight);
+
+  const bGroup = new THREE.Group();
+  const baseMat = new THREE.MeshStandardMaterial({ color: 0x3a2118, metalness: 0.14, roughness: 0.34 });
+  const baseMesh = new THREE.Mesh(new THREE.BoxGeometry(8.85, 0.38, 8.85), baseMat);
+  baseMesh.position.set(0, -0.22, 0);
+  bGroup.add(baseMesh);
+
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xc99c52, metalness: 0.6, roughness: 0.3 });
+  for(const [x, z, sx, sz] of [
+   [0, -4.22, 8.65, 0.12], [0, 4.22, 8.65, 0.12],
+   [-4.22, 0, 0.12, 8.65], [4.22, 0, 0.12, 8.65]
+  ]){
+   const tm = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.14, sz), trimMat);
+   tm.position.set(x, 0.03, z);
+   bGroup.add(tm);
+  }
+
+  const lightMat = new THREE.MeshStandardMaterial({ color: 0xe5d4b5, roughness: 0.32, metalness: 0.03 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x4a3024, roughness: 0.30, metalness: 0.08 });
+  const sqGeo = new THREE.BoxGeometry(0.99, 0.12, 0.99);
+  for(let r = 0; r < 8; r++){
+   for(let c = 0; c < 8; c++){
+    const sqM = new THREE.Mesh(sqGeo, ((r + c) % 2 === 0) ? lightMat : darkMat);
+    sqM.position.set(c - 3.5, 0.025, r - 3.5);
+    bGroup.add(sqM);
+   }
+  }
+  s.add(bGroup);
+
+  const hlGroup = new THREE.Group();
+  const piecesGroup = new THREE.Group();
+  s.add(hlGroup, piecesGroup);
+
+  const cam = new THREE.PerspectiveCamera(36, 4/3, 0.1, 100);
+  cam.position.set(0, 12.2, 10.6);
+  cam.lookAt(0, 0, 0.15);
+
+  return { scene: s, camera: cam, piecesGroup, hlGroup, lastFen: '', lastMoveKey: '', lastStyle: '' };
+ }
+
+ function updateMini3DScenePieces(entry, fenStr, lastMv){
+  const boardPart = String(fenStr || 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR').split(' ')[0];
+  const lmKey = (lastMv && lastMv.from && lastMv.to) ? (lastMv.from + '-' + lastMv.to) : '';
+  const styleKey = (typeof activePieceStyle !== 'undefined') ? String(activePieceStyle) : 'classic';
+  if(entry.lastFen === boardPart && entry.lastMoveKey === lmKey && entry.lastStyle === styleKey){
+   return;
+  }
+  entry.lastFen = boardPart;
+  entry.lastMoveKey = lmKey;
+  entry.lastStyle = styleKey;
+
+  // Bersihkan bidak & highlight lama
+  while(entry.piecesGroup.children.length > 0){
+   entry.piecesGroup.remove(entry.piecesGroup.children[0]);
+  }
+  while(entry.hlGroup.children.length > 0){
+   entry.hlGroup.remove(entry.hlGroup.children[0]);
+  }
+
+  // Sorotan petak langkah terakhir (merah menyala 3D)
+  if(lastMv && lastMv.from && lastMv.to){
+   const sqToXZ = (sq) => {
+    const file = sq.charCodeAt(0) - 97;
+    const rank = 8 - parseInt(sq[1], 10);
+    if(file < 0 || file > 7 || rank < 0 || rank > 7) return null;
+    return [file - 3.5, rank - 3.5];
+   };
+   const fromMat = new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.55 });
+   const toMat = new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.72 });
+   const hlGeo = new THREE.PlaneGeometry(0.96, 0.96);
+   const p1 = sqToXZ(lastMv.from);
+   if(p1){
+    const m1 = new THREE.Mesh(hlGeo, fromMat);
+    m1.rotation.x = -Math.PI / 2;
+    m1.position.set(p1[0], 0.095, p1[1]);
+    entry.hlGroup.add(m1);
+   }
+   const p2 = sqToXZ(lastMv.to);
+   if(p2){
+    const m2 = new THREE.Mesh(hlGeo, toMat);
+    m2.rotation.x = -Math.PI / 2;
+    m2.position.set(p2[0], 0.098, p2[1]);
+    entry.hlGroup.add(m2);
+   }
+  }
+
+  // Bangun bidak 3D asli menggunakan makePiece() dari studio 3D utama!
+  const rows = boardPart.split('/');
+  for(let r = 0; r < 8; r++){
+   const rowStr = rows[r] || '8';
+   let c = 0;
+   for(let i = 0; i < rowStr.length && c < 8; i++){
+    const ch = rowStr[i];
+    if(ch >= '1' && ch <= '8'){
+     c += parseInt(ch, 10);
+    } else {
+     const color = (ch === ch.toUpperCase()) ? 'w' : 'b';
+     const type = ch.toLowerCase();
+     if(typeof makePiece === 'function'){
+      try{
+       const mesh = makePiece(type, color);
+       mesh.position.set(c - 3.5, 0.12, r - 3.5);
+       if(type === 'n') mesh.rotation.y = (color === 'w' ? Math.PI : 0);
+       entry.piecesGroup.add(mesh);
+      }catch(e){}
+     }
+     c++;
+    }
+   }
+  }
+ }
+
+ // Dipanggil setiap frame di animate() tepat setelah renderer.render(scene, camera)
+ window.renderHostLive3DPipViewports = function(){
+  if(!isHostApp()) return;
+  if(typeof renderer === 'undefined' || !renderer) return;
+  const dock = document.getElementById('hostLivePipDock');
+  if(!dock || dock.hidden) return;
+  const winEls = dock.querySelectorAll('.pip-board-3d-window[data-pip-id]');
+  if(!winEls.length) return;
+
+  const canvasRect = renderer.domElement.getBoundingClientRect();
+  const dockRect = dock.getBoundingClientRect();
+  if(canvasRect.width < 50 || canvasRect.height < 50) return;
+
+  const prevAutoClear = renderer.autoClear;
+  renderer.autoClear = false;
+  renderer.setScissorTest(true);
+
+  winEls.forEach(el => {
+   const pid = el.getAttribute('data-pip-id');
+   const entry = mini3DCache.get(pid);
+   if(!entry) return;
+
+   const r = el.getBoundingClientRect();
+   // Hanya render jika terlihat di dalam area scroll dock & canvas
+   const visLeft = Math.max(r.left, dockRect.left, canvasRect.left);
+   const visRight = Math.min(r.right, dockRect.right, canvasRect.right);
+   const visTop = Math.max(r.top, dockRect.top, canvasRect.top);
+   const visBottom = Math.min(r.bottom, dockRect.bottom, canvasRect.bottom);
+   const scW = visRight - visLeft;
+   const scH = visBottom - visTop;
+   if(scW < 8 || scH < 8) return;
+
+   const vpX = r.left - canvasRect.left;
+   const vpY = canvasRect.bottom - r.bottom;
+   const vpW = r.width;
+   const vpH = r.height;
+
+   const scX = visLeft - canvasRect.left;
+   const scY = canvasRect.bottom - visBottom;
+
+   entry.camera.aspect = vpW / Math.max(1, vpH);
+   entry.camera.updateProjectionMatrix();
+
+   renderer.setViewport(vpX, vpY, vpW, vpH);
+   renderer.setScissor(scX, scY, scW, scH);
+   renderer.clearDepth();
+   renderer.render(entry.scene, entry.camera);
+  });
+
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, canvasRect.width, canvasRect.height);
+  renderer.autoClear = prevAutoClear;
+ };
+
+ // Simpan state Papan Utama Host sebelum ditukar dengan Duel Live di 3D besar
+ function captureHostMainMatchSnapshot(){
+  if(typeof chess === 'undefined' || !chess) return;
+  const mm = (typeof activeMemberMatch !== 'undefined' && activeMemberMatch) ? Object.assign({}, activeMemberMatch) : null;
+  const mwIn = document.getElementById('matchWhiteNameInput');
+  const mbIn = document.getElementById('matchBlackNameInput');
+  const wName = (mm && mm.whiteName) || (mwIn && mwIn.value.trim()) || 'Putih';
+  const bName = (mm && mm.blackName) || (mbIn && mbIn.value.trim()) || 'Hitam';
+  window._savedHostMainMatchState = {
+   fen: chess.fen(),
+   pgn: chess.pgn(),
+   startFen: window.hostMatchStartFen || '',
+   is960: Boolean(window.hostIs960MatchActive),
+   moves: chess.history({ verbose: true }).map(m => ({ from: m.from, to: m.to, promotion: m.promotion || '', san: m.san || '', color: m.color || '' })),
+   lastMove: (typeof lastMove !== 'undefined' && lastMove) ? Object.assign({}, lastMove) : null,
+   whiteSeconds: Math.max(0, Number(typeof whiteSeconds !== 'undefined' ? whiteSeconds : 300)),
+   blackSeconds: Math.max(0, Number(typeof blackSeconds !== 'undefined' ? blackSeconds : 300)),
+   clockStarted: Boolean(typeof clockStarted !== 'undefined' && clockStarted),
+   clockActive: Boolean(typeof clockActive !== 'undefined' && clockActive),
+   isMatchPaused: Boolean(typeof isMatchPaused !== 'undefined' && isMatchPaused),
+   whiteName: wName,
+   blackName: bName,
+   activeMemberMatch: mm,
+   savedAt: Date.now()
+  };
+ }
+
+ window.updateSavedHostMainFromCloud = function(d){
+  if(!d || !d.fen) return;
+  if(!window._savedHostMainMatchState) captureHostMainMatchSnapshot();
+  const s = window._savedHostMainMatchState;
+  if(!s) return;
+  s.fen = d.fen;
+  if(d.startFen) s.startFen = d.startFen;
+  if(typeof d.is960 === 'boolean') s.is960 = d.is960;
+  if(Array.isArray(d.moves)) s.moves = d.moves.slice();
+  if(d.lastMove) s.lastMove = Object.assign({}, d.lastMove);
+  if(Number.isFinite(Number(d.whiteSeconds))) s.whiteSeconds = Math.max(0, Number(d.whiteSeconds));
+  if(Number.isFinite(Number(d.blackSeconds))) s.blackSeconds = Math.max(0, Number(d.blackSeconds));
+  s.clockStarted = Boolean(d.clockStarted) || (Array.isArray(d.moves) && d.moves.length > 0);
+  s.clockActive = (d.status !== 'finished') && !Boolean(d.paused) && s.clockStarted;
+  s.isMatchPaused = Boolean(d.paused);
+  if(d.whiteName) s.whiteName = d.whiteName;
+  if(d.blackName) s.blackName = d.blackName;
+  if(d.memberMatch) s.activeMemberMatch = Object.assign({}, d.memberMatch);
+  s.savedAt = Date.now();
+  renderHostLivePipDock();
+ };
+
+ window.applyBackgroundHostMemberMove = function(data){
+  if(!data || !data.from || !data.to) return;
+  if(!window._savedHostMainMatchState) captureHostMainMatchSnapshot();
+  const s = window._savedHostMainMatchState;
+  if(!s) return;
+  try{
+   const tmp = s.startFen ? new Chess(s.startFen) : new Chess();
+   let loaded = false;
+   if(Array.isArray(s.moves) && s.moves.length){
+    loaded = true;
+    for(const m of s.moves){
+     if(!tmp.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' })){ loaded = false; break; }
+    }
+   }
+   if(!loaded && s.fen) tmp.load(s.fen);
+   const mv = tmp.move({ from: data.from, to: data.to, promotion: data.promotion || 'q' });
+   if(!mv) return;
+   s.fen = tmp.fen();
+   s.pgn = tmp.pgn();
+   s.moves = tmp.history({ verbose: true }).map(m => ({ from: m.from, to: m.to, promotion: m.promotion || '', san: m.san || '', color: m.color || '' }));
+   s.lastMove = { from: mv.from, to: mv.to };
+   if(typeof data.whiteSeconds === 'number') s.whiteSeconds = Math.max(0, data.whiteSeconds);
+   if(typeof data.blackSeconds === 'number') s.blackSeconds = Math.max(0, data.blackSeconds);
+   s.clockStarted = true;
+   s.clockActive = !tmp.game_over() && !s.isMatchPaused;
+   s.savedAt = Date.now();
+   renderHostLivePipDock();
+  }catch(e){}
+ };
+
+ // Kembalikan Papan Utama Host ke layar besar 3D
+ window.restoreHostMainMatchTo3D = function(keepCurrentDuelInPip){
+  const prevDuelId = (typeof hostBroadcastDuelId !== 'undefined') ? hostBroadcastDuelId : '';
+  if(prevDuelId && keepCurrentDuelInPip && !window.hostPipDuelIds.includes(prevDuelId)){
+   window.hostPipDuelIds.unshift(prevDuelId);
+  }
+  hostBroadcastDuelId = '';
+  const ban = document.getElementById('hostDuelLiveBanner');
+  if(ban) ban.hidden = true;
+
+  if(window._savedHostMainMatchState){
+   const s = window._savedHostMainMatchState;
+   isApplyingRemoteAction = true;
+   try{
+    let loaded = false;
+    if(Array.isArray(s.moves) && s.moves.length){
+     const tmp = s.startFen ? new Chess(s.startFen) : new Chess();
+     let ok = true;
+     for(const m of s.moves){
+      if(!tmp.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' })){ ok = false; break; }
+     }
+     if(ok){
+      if(s.startFen) chess.load(s.startFen); else chess.reset();
+      for(const m of s.moves) chess.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
+      loaded = true;
+     }
+    }
+    if(!loaded && s.pgn){
+     try{ loaded = Boolean(chess.load_pgn(s.pgn)); }catch(e){ loaded = false; }
+    }
+    if(!loaded && s.fen){
+     try{ chess.load(s.fen); }catch(e){}
+    }
+    window.hostMatchStartFen = s.startFen || '';
+    window.hostIs960MatchActive = Boolean(s.is960);
+    if(s.activeMemberMatch && typeof activeMemberMatch !== 'undefined'){
+     activeMemberMatch = Object.assign({}, s.activeMemberMatch);
+    }
+    whiteSeconds = s.whiteSeconds;
+    blackSeconds = s.blackSeconds;
+    clockStarted = s.clockStarted;
+    clockActive = s.clockActive && !s.isMatchPaused && !chess.game_over();
+    if(typeof isMatchPaused !== 'undefined') isMatchPaused = s.isMatchPaused;
+    lastClockTick = Date.now();
+    if(typeof lastMove !== 'undefined') lastMove = s.lastMove ? Object.assign({}, s.lastMove) : null;
+    if(typeof selected !== 'undefined') selected = null;
+    if(typeof legalTargets !== 'undefined') legalTargets = [];
+
+    if(typeof renderPieces === 'function') renderPieces();
+    if(typeof updateUI === 'function') updateUI();
+    if(typeof paintGameClocks === 'function') paintGameClocks();
+    if(typeof syncMemberVsMemberHudUI === 'function') syncMemberVsMemberHudUI();
+   }catch(e){}
+   isApplyingRemoteAction = false;
+   window._savedHostMainMatchState = null;
+  }
+
+  if(prevDuelId && typeof hostMemberDuels !== 'undefined'){
+   const prevDuel = hostMemberDuels.find(d => d && d.id === prevDuelId);
+   if(prevDuel && typeof broadcastDuelStateToParticipants === 'function') broadcastDuelStateToParticipants(prevDuel);
+  }
+  renderHostLivePipDock();
+  if(typeof renderHostMemberDuelsUI === 'function') renderHostMemberDuelsUI();
+  if(typeof updateMemberVsMemberCardPositions === 'function') setTimeout(updateMemberVsMemberCardPositions, 60);
+ };
+
+ // Perbesar salah satu Duel ke Layar Besar 3D
+ window.maximizeDuelToHost3D = function(duelId){
+  if(!isHostApp()) return;
+  const duel = (typeof hostMemberDuels !== 'undefined') ? hostMemberDuels.find(d => d && d.id === duelId) : null;
+  if(!duel) return;
+
+  if(!window.hostPipDuelIds.includes(duelId)){
+   window.hostPipDuelIds.push(duelId);
+  }
+
+  if(!hostBroadcastDuelId){
+   captureHostMainMatchSnapshot();
+  }
+
+  const prevBroadcastId = hostBroadcastDuelId;
+  hostBroadcastDuelId = duel.id;
+
+  const modal = document.getElementById('memberDuelsModal');
+  if(modal) modal.hidden = true;
+  const playTab = document.querySelector('.tabs .tab[data-mode="play"]');
+  if(playTab && typeof currentChessMode !== 'undefined' && currentChessMode !== 'play') playTab.click();
+
+  const vsMemberEl = document.getElementById('vsMember');
+  const vsUserEl = document.getElementById('vsUser');
+  const vsAIEl = document.getElementById('vsAI');
+  if(vsAIEl) vsAIEl.checked = false;
+  if(vsUserEl) vsUserEl.checked = false;
+  if(vsMemberEl) vsMemberEl.checked = true;
+  if(typeof applyMemberVsMemberLayout === 'function') applyMemberVsMemberLayout();
+
+  const ban = document.getElementById('hostDuelLiveBanner');
+  const titleEl = document.getElementById('hdlbMatchTitle');
+  if(titleEl) titleEl.textContent = `♙ ${duel.whiteName} vs ♟ ${duel.blackName}`;
+  if(ban) ban.hidden = false;
+
+  if(typeof syncBroadcastDuelToHost3D === 'function') syncBroadcastDuelToHost3D(duel, null);
+  if(typeof broadcastDuelStateToParticipants === 'function') broadcastDuelStateToParticipants(duel);
+  if(prevBroadcastId && prevBroadcastId !== duel.id && typeof hostMemberDuels !== 'undefined'){
+   const pd = hostMemberDuels.find(d => d && d.id === prevBroadcastId);
+   if(pd && typeof broadcastDuelStateToParticipants === 'function') broadcastDuelStateToParticipants(pd);
+  }
+  renderHostLivePipDock();
+  if(typeof renderHostMemberDuelsUI === 'function') renderHostMemberDuelsUI();
+  if(typeof updateMemberVsMemberCardPositions === 'function') setTimeout(updateMemberVsMemberCardPositions, 60);
+ };
+
+ window.addDuelToRightPipDock = function(duelId){
+  if(!isHostApp()) return;
+  const duel = (typeof hostMemberDuels !== 'undefined') ? hostMemberDuels.find(d => d && d.id === duelId) : null;
+  if(!duel) return;
+  if(!window.hostPipDuelIds.includes(duelId)){
+   window.hostPipDuelIds.push(duelId);
+  }
+  const modal = document.getElementById('memberDuelsModal');
+  if(modal) modal.hidden = true;
+  const playTab = document.querySelector('.tabs .tab[data-mode="play"]');
+  if(playTab && typeof currentChessMode !== 'undefined' && currentChessMode !== 'play') playTab.click();
+  renderHostLivePipDock();
+  if(typeof renderHostMemberDuelsUI === 'function') renderHostMemberDuelsUI();
+  if(typeof updateMemberVsMemberCardPositions === 'function') setTimeout(updateMemberVsMemberCardPositions, 60);
+ };
+
+ window.removeDuelFromRightPipDock = function(duelId){
+  window.hostPipDuelIds = window.hostPipDuelIds.filter(id => id !== duelId);
+  mini3DCache.delete(duelId);
+  if(hostBroadcastDuelId === duelId){
+   window.restoreHostMainMatchTo3D(false);
+  } else {
+   renderHostLivePipDock();
+   if(typeof renderHostMemberDuelsUI === 'function') renderHostMemberDuelsUI();
+   if(typeof updateMemberVsMemberCardPositions === 'function') setTimeout(updateMemberVsMemberCardPositions, 60);
+  }
+ };
+
+ window.startBroadcastDuelLive = function(duelId){
+  window.addDuelToRightPipDock(duelId);
+ };
+ window.stopBroadcastDuelLive = function(){
+  if(hostBroadcastDuelId){
+   window.restoreHostMainMatchTo3D(true);
+  }
+ };
+
+ let _lastPipDomSig = '';
+ function renderHostLivePipDock(){
+  if(!isHostApp()) return;
+  const dock = document.getElementById('hostLivePipDock');
+  if(!dock) return;
+
+  if(typeof hostMemberDuels !== 'undefined' && Array.isArray(hostMemberDuels)){
+   window.hostPipDuelIds = window.hostPipDuelIds.filter(id => hostMemberDuels.some(d => d && d.id === id));
+  }
+
+  const items = [];
+  if(hostBroadcastDuelId && window._savedHostMainMatchState){
+   const s = window._savedHostMainMatchState;
+   items.push({
+    kind: 'host_main',
+    id: '__HOST_MAIN__',
+    badge: '🏠 PAPAN UTAMA 3D',
+    whiteName: s.whiteName || 'Putih',
+    blackName: s.blackName || 'Hitam',
+    whiteSec: s.whiteSeconds,
+    blackSec: s.blackSeconds,
+    turn: String(s.fen || '').split(' ')[1] || 'w',
+    running: Boolean(s.clockStarted && s.clockActive && !s.isMatchPaused),
+    fen: s.fen,
+    lastMove: s.lastMove,
+    closable: false
+   });
+  }
+
+  window.hostPipDuelIds.forEach(id => {
+   if(id === hostBroadcastDuelId) return;
+   const d = (typeof hostMemberDuels !== 'undefined') ? hostMemberDuels.find(x => x && x.id === id) : null;
+   if(!d) return;
+   items.push({
+    kind: 'duel',
+    id: d.id,
+    badge: d.status === 'playing' ? (d.is960 ? '🔴 LIVE 960 3D' : '🔴 LIVE DUEL 3D') : '🏁 SELESAI',
+    whiteName: d.whiteName || 'Putih',
+    blackName: d.blackName || 'Hitam',
+    whiteSec: d.whiteSec,
+    blackSec: d.blackSec,
+    turn: d.turn || (String(d.fen || '').split(' ')[1] || 'w'),
+    running: (d.status === 'playing' && (d.moveCount || 0) > 0),
+    fen: d.fen,
+    lastMove: d.lastMove,
+    closable: true
+   });
+  });
+
+  // Bersihkan cache mini3D yang sudah tidak dipakai
+  const activeIds = new Set(items.map(it => it.id));
+  for(const k of Array.from(mini3DCache.keys())){
+   if(!activeIds.has(k)) mini3DCache.delete(k);
+  }
+
+  if(!items.length){
+   if(!dock.hidden){
+    dock.hidden = true;
+    dock.innerHTML = '';
+    _lastPipDomSig = '';
+    if(typeof updateMemberVsMemberCardPositions === 'function') updateMemberVsMemberCardPositions();
+   }
+   return;
+  }
+
+  // Pastikan setiap item punya scene 3D mini dan bidaknya selalu sinkron dengan FEN terbaru!
+  items.forEach(it => {
+   let entry = mini3DCache.get(it.id);
+   if(!entry){
+    entry = createMini3DEntry();
+    mini3DCache.set(it.id, entry);
+   }
+   updateMini3DScenePieces(entry, it.fen, it.lastMove);
+  });
+
+  const domSig = items.map(it => [
+   it.id, it.badge, it.whiteName, it.blackName,
+   Math.ceil(it.whiteSec || 0), Math.ceil(it.blackSec || 0),
+   it.turn, it.running ? 1 : 0
+  ].join('|')).join(';;');
+
+  if(domSig === _lastPipDomSig && !dock.hidden) return;
+  _lastPipDomSig = domSig;
+  dock.hidden = false;
+  dock.innerHTML = '';
+
+  items.forEach(it => {
+   const card = document.createElement('div');
+   card.className = 'pip-card' + (it.kind === 'host_main' ? ' is-host-main' : '');
+   card.title = it.kind === 'host_main'
+    ? 'Klik untuk mengembalikan Papan Utama Host ke layar besar 3D'
+    : 'Klik untuk memperbesar pertandingan 3D ini ke layar besar 3D';
+   card.innerHTML = `
+    <div class="pip-top-chrome">
+     <div class="pip-head">
+      <span class="pip-badge">${it.badge}</span>
+      ${it.closable ? `<button type="button" class="pip-close-btn" title="Tutup layar kecil 3D ini">✕</button>` : ''}
+     </div>
+     <div class="pip-player-row">
+      <span class="pip-p-name">♟ ${safeEsc(it.blackName)}</span>
+      <span class="pip-p-clk ${it.running && it.turn === 'b' ? 'active' : ''}">${safeFmtClock(it.blackSec)}</span>
+     </div>
+    </div>
+    <div class="pip-board-3d-window" data-pip-id="${safeEsc(it.id)}"></div>
+    <div class="pip-bot-chrome">
+     <div class="pip-player-row">
+      <span class="pip-p-name">♙ ${safeEsc(it.whiteName)}</span>
+      <span class="pip-p-clk ${it.running && it.turn === 'w' ? 'active' : ''}">${safeFmtClock(it.whiteSec)}</span>
+     </div>
+     <div class="pip-foot">${it.kind === 'host_main' ? '↩ Klik untuk kembali ke 3D Besar' : '🔍 Klik untuk perbesar 3D'}</div>
+    </div>
+   `;
+   card.querySelector('.pip-close-btn')?.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    window.removeDuelFromRightPipDock(it.id);
+   });
+   card.addEventListener('click', () => {
+    if(it.kind === 'host_main'){
+     window.restoreHostMainMatchTo3D(true);
+    } else {
+     window.maximizeDuelToHost3D(it.id);
+    }
+   });
+   dock.appendChild(card);
+  });
+
+  if(typeof updateMemberVsMemberCardPositions === 'function') updateMemberVsMemberCardPositions();
+ }
+ window.renderHostLivePipDock = renderHostLivePipDock;
+
+ if(typeof window.renderHostMemberDuelsUI === 'function'){
+  const _v179OrigRenderDuels = window.renderHostMemberDuelsUI;
+  window.renderHostMemberDuelsUI = function(){
+   const r = _v179OrigRenderDuels.apply(this, arguments);
+   try{
+    const cards = document.querySelectorAll('#hostMemberDuelsListWrap .duel-list-card');
+    if(typeof hostMemberDuels !== 'undefined' && Array.isArray(hostMemberDuels)){
+     hostMemberDuels.forEach((d, idx) => {
+      const card = cards[idx];
+      if(!card || !d) return;
+      const btn = card.querySelector('.duel-live-btn');
+      if(!btn) return;
+      const inPip = window.hostPipDuelIds.includes(d.id);
+      const isMain3D = (hostBroadcastDuelId === d.id);
+      if(isMain3D || inPip){
+       btn.classList.add('stop');
+       btn.textContent = isMain3D ? '⏹ Tutup Live 3D' : '⏹ Tutup Layar Kecil 3D';
+       const clone = btn.cloneNode(true);
+       btn.parentNode.replaceChild(clone, btn);
+       clone.addEventListener('click', () => window.removeDuelFromRightPipDock(d.id));
+      } else {
+       btn.classList.remove('stop');
+       btn.textContent = '📺 Siarkan Live';
+       const clone = btn.cloneNode(true);
+       btn.parentNode.replaceChild(clone, btn);
+       clone.addEventListener('click', () => window.addDuelToRightPipDock(d.id));
+      }
+     });
+    }
+   }catch(e){}
+   return r;
+  };
+ }
+
+ setInterval(() => {
+  if(!isHostApp()) return;
+  if(hostBroadcastDuelId && window._savedHostMainMatchState){
+   const s = window._savedHostMainMatchState;
+   if(s.clockStarted && s.clockActive && !s.isMatchPaused){
+    const now = Date.now();
+    const dt = Math.min(1.5, Math.max(0, (now - (s.savedAt || now)) / 1000));
+    const turn = String(s.fen || '').split(' ')[1] || 'w';
+    if(turn === 'w') s.whiteSeconds = Math.max(0, s.whiteSeconds - dt);
+    else s.blackSeconds = Math.max(0, s.blackSeconds - dt);
+    s.savedAt = now;
+   }
+  }
+  if(window.hostPipDuelIds.length > 0 || hostBroadcastDuelId){
+   renderHostLivePipDock();
+  }
+ }, 500);
 })();
 </script>
 </body></html>
