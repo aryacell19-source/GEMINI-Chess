@@ -4718,11 +4718,11 @@ body.member-spectator-3d .host-live-pip-dock{
 }
 .host-live-pip-dock{
  position:absolute;
- z-index:15;
- top:198px;
+ z-index:20;
+ top:12px;
  right:12px;
  bottom:72px;
- width:196px;
+ width:204px;
  display:flex;
  flex-direction:column;
  gap:8px;
@@ -17519,7 +17519,7 @@ function handleHostMemberMove(data){
  const movingP = chess.get(data.from);
  if(!movingP || movingP.color !== allowedSide) return;
 
- if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId && typeof window.applyBackgroundHostMemberMove === 'function'){
+ if(((typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId) || window.isMatchReplayActive) && typeof window.applyBackgroundHostMemberMove === 'function'){
   window.applyBackgroundHostMemberMove(data);
   return;
  }
@@ -21179,6 +21179,7 @@ function handleHostDuelMove(data){
  saveHostMemberDuels();
  renderHostMemberDuelsUI();
  broadcastDuelStateToParticipants(duel);
+ if(typeof window.renderHostLivePipDock === 'function') window.renderHostLivePipDock();
  syncBroadcastDuelToHost3D(duel, mv);
 }
 
@@ -21254,6 +21255,10 @@ setInterval(() => {
 }, 1000);
 
 function startBroadcastDuelLive(duelId){
+ if(typeof window.addDuelToRightPipDock === 'function'){
+  window.addDuelToRightPipDock(duelId);
+  return;
+ }
  const duel = hostMemberDuels.find(d => d.id === duelId);
  if(!duel) return;
  hostBroadcastDuelId = duel.id;
@@ -21393,9 +21398,21 @@ function renderHostMemberDuelsUI(){
 
   const liveBtn = card.querySelector('.duel-live-btn');
   if(liveBtn){
+   const _inPipNow = Array.isArray(window.hostPipDuelIds) && window.hostPipDuelIds.includes(d.id);
+   const _isLiveNow = (hostBroadcastDuelId === d.id) || _inPipNow;
+   if(_isLiveNow){
+    liveBtn.classList.add('stop');
+    liveBtn.textContent = (hostBroadcastDuelId === d.id) ? '⏹ Tutup Live 3D' : '⏹ Tutup Layar Kecil 3D';
+   }
    liveBtn.addEventListener('click', () => {
-    if(hostBroadcastDuelId === d.id) stopBroadcastDuelLive();
-    else startBroadcastDuelLive(d.id);
+    const inPip = Array.isArray(window.hostPipDuelIds) && window.hostPipDuelIds.includes(d.id);
+    if(hostBroadcastDuelId === d.id || inPip){
+     if(typeof window.removeDuelFromRightPipDock === 'function') window.removeDuelFromRightPipDock(d.id);
+     else stopBroadcastDuelLive();
+    } else {
+     if(typeof window.addDuelToRightPipDock === 'function') window.addDuelToRightPipDock(d.id);
+     else startBroadcastDuelLive(d.id);
+    }
    });
   }
   card.querySelector('.duel-replay-btn')?.addEventListener('click', () => {
@@ -28112,7 +28129,7 @@ body.member-spectator-3d .stage-wrap{
  if(window.__fullCloudFirstV172) return;
  window.__fullCloudFirstV172 = true;
 
- const APP_BUILD_VERSION = 180;
+ const APP_BUILD_VERSION = 182;
  window.APP_BUILD_VERSION = APP_BUILD_VERSION;
 
  const DEFAULT_FB_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -28400,13 +28417,21 @@ body.member-spectator-3d .stage-wrap{
   if(!d || !d.matchId || !d.fen) return;
   if(d.status === 'cleared') return;
 
-  // v179: Jika Duel Member sedang dibesarkan di 3D, simpan update Papan Utama Host di latar belakang!
-  if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId){
+  // v181: Jika Duel Member sedang dibesarkan di 3D ATAU sedang membuka Rekaman & Koreksi,
+  // JANGAN menimpa papan 3D utama! Simpan update live di latar belakang agar papan tidak pernah campur!
+  if((typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId) || window.isMatchReplayActive){
    cloudHostMatch = d;
    cloudHostMatchId = d.matchId;
    cloudHostMatchRev = Math.max(cloudHostMatchRev, Number(d.rev) || 0);
    if(typeof window.updateSavedHostMainFromCloud === 'function'){
     window.updateSavedHostMainFromCloud(d);
+   }
+   if(window.isMatchReplayActive && typeof mrSavedBeforeReplay !== 'undefined' && mrSavedBeforeReplay){
+    mrSavedBeforeReplay.fen = d.fen;
+    if(Number.isFinite(Number(d.whiteSeconds))) mrSavedBeforeReplay.whiteSeconds = Math.max(0, Number(d.whiteSeconds));
+    if(Number.isFinite(Number(d.blackSeconds))) mrSavedBeforeReplay.blackSeconds = Math.max(0, Number(d.blackSeconds));
+    mrSavedBeforeReplay.clockStarted = Boolean(d.clockStarted);
+    mrSavedBeforeReplay.clockActive = (d.status !== 'finished') && !Boolean(d.paused) && Boolean(d.clockStarted);
    }
    return;
   }
@@ -28497,6 +28522,8 @@ body.member-spectator-3d .stage-wrap{
  function pushHostMatchToCloud(forceNewId, override){
   if(isMemberPortal() || isLiveAnalysis()) return;
   if(isApplyingCloudHostMatch) return;
+  if(window.isMatchReplayActive) return; // v181: Jangan pernah kirim papan Rekaman/Koreksi ke Cloud Live!
+  if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId) return; // v181: Jangan timpa Cloud Live dengan papan Duel!
   if(!hostBootPullDone && !forceNewId) return;
 
   if(!forceNewId && cloudHostMatch && cloudHostMatch.status === 'playing'){
@@ -28787,6 +28814,9 @@ body.member-spectator-3d .stage-wrap{
  if(typeof window.sendRemotePacket === 'function'){
   const _v172OrigSend = window.sendRemotePacket;
   window.sendRemotePacket = function(pkt, allowDuringApply){
+   if(!isMemberPortal() && !isLiveAnalysis() && window.isMatchReplayActive && pkt && (pkt.type === 'state_sync' || pkt.type === 'member_clock_sync' || pkt.type === 'move')){
+    return;
+   }
    if(!isMemberPortal() && !isLiveAnalysis() && !hostBootPullDone && pkt && (pkt.type === 'state_sync' || pkt.type === 'member_clock_sync' || pkt.type === 'move')){
     return;
    }
@@ -29444,19 +29474,12 @@ body.member-spectator-3d .stage-wrap{
       <span class="pip-p-name">♙ ${safeEsc(it.whiteName)}</span>
       <span class="pip-p-clk ${it.running && it.turn === 'w' ? 'active' : ''}">${safeFmtClock(it.whiteSec)}</span>
      </div>
-     <div class="pip-foot">${it.kind === 'host_main' ? '↩ Klik untuk kembali ke 3D Besar' : '🔍 Klik untuk perbesar 3D'}</div>
+     <div class="pip-foot">📺 Live 3D Pojok Kanan (Terpisah)</div>
     </div>
    `;
    card.querySelector('.pip-close-btn')?.addEventListener('click', (ev) => {
     ev.stopPropagation();
     window.removeDuelFromRightPipDock(it.id);
-   });
-   card.addEventListener('click', () => {
-    if(it.kind === 'host_main'){
-     window.restoreHostMainMatchTo3D(true);
-    } else {
-     window.maximizeDuelToHost3D(it.id);
-    }
    });
    dock.appendChild(card);
   });
