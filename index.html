@@ -4873,6 +4873,62 @@ body.member-spectator-3d .host-live-pip-dock{
  }
 }
 </style>
+
+<style>
+/* v183: Tombol Remis di Sebelah Menyerah + Popup Konfirmasi Remis Lawan */
+.mp-draw-btn{
+ border:1.5px solid #ffd166aa;
+ background:linear-gradient(135deg,#5a4314,#33250a);
+ color:#ffe8a3;
+ border-radius:9px;
+ padding:6px 11px;
+ font-size:12px;
+ font-weight:800;
+ cursor:pointer;
+ transition:.15s;
+ white-space:nowrap;
+}
+.mp-draw-btn:hover{filter:brightness(1.18);border-color:#ffd166}
+.mp-draw-btn:active{transform:scale(.96)}
+.mp-draw-btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+@media(max-width:520px){
+ .mp-draw-btn{padding:5px 9px;font-size:11px}
+}
+.mp-draw-offer-popup{
+ position:fixed;
+ top:16px;
+ left:50%;
+ transform:translateX(-50%);
+ z-index:99999;
+ width:min(420px,94vw);
+ padding:15px 16px;
+ border-radius:18px;
+ background:linear-gradient(155deg, rgba(66,48,14,.97), rgba(14,22,36,.98));
+ border:2px solid #ffd166;
+ box-shadow:0 18px 50px rgba(0,0,0,.88), 0 0 28px rgba(255,209,102,.4);
+ backdrop-filter:blur(14px);
+ -webkit-backdrop-filter:blur(14px);
+ display:flex;
+ flex-direction:column;
+ gap:10px;
+ animation:mpWinPop .26s cubic-bezier(.2,.9,.3,1.15);
+ font-family:'DM Sans',sans-serif;
+}
+.mp-draw-offer-popup[hidden]{display:none!important}
+.mp-dop-badge{
+ display:inline-flex;align-items:center;gap:6px;align-self:flex-start;
+ padding:3px 10px;border-radius:999px;
+ background:#d97706;color:#fff;font-size:10.5px;font-weight:900;letter-spacing:.08em;
+}
+.mp-dop-body{font-size:13.5px;font-weight:700;color:#fffbeb;line-height:1.45}
+.mp-dop-body b{color:#ffd166;font-size:15px}
+.mp-dop-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.mp-dop-btn{border:0;border-radius:11px;padding:10px;font-size:12.5px;font-weight:900;cursor:pointer;transition:.15s}
+.mp-dop-btn.accept{background:linear-gradient(135deg,#4ade80,#16a34a);color:#051a0e}
+.mp-dop-btn.reject{background:linear-gradient(135deg,#7f1d1d,#450a0a);color:#fecaca;border:1.5px solid #f8717188}
+.mp-dop-btn:hover{filter:brightness(1.12)}
+</style>
+
 </head>
 <body>
 <script>
@@ -6399,6 +6455,7 @@ body.member-spectator-3d .host-live-pip-dock{
     <span class="mp-duel-live-pill" id="mpDuelLivePill" hidden>🔴 LIVE DI LAYAR 3D HOST</span>
    </div>
    <div class="mp-utility-actions">
+    <button type="button" class="mp-draw-btn" id="mpDuelDrawBtn" title="Ajukan Remis (Seri) ke lawan">🤝 Remis</button>
     <button type="button" class="mp-resign-btn" id="mpDuelResignBtn">🏳️ Menyerah</button>
     <button type="button" class="mp-logout-btn" id="mpDuelBoardBackBtn">← Menu</button>
    </div>
@@ -6493,6 +6550,7 @@ body.member-spectator-3d .host-live-pip-dock{
     <span class="mp-sig-label" id="mpSignalLabel">Server Bagus</span>
    </div>
    <div class="mp-utility-actions">
+    <button type="button" class="mp-draw-btn" id="mpDrawBtn" title="Ajukan Remis (Seri) ke lawan">🤝 Remis</button>
     <button type="button" class="mp-resign-btn" id="mpResignBtn" title="Menyerah dari pertandingan">🏳️ Menyerah</button>
     <button type="button" class="mp-logout-btn" id="mpBackToDashBtn" title="Kembali ke Menu Member">← Menu</button>
     <button type="button" class="mp-logout-btn" id="mpLogoutBtn" title="Keluar dari Portal Member">🚪 Keluar</button>
@@ -13544,6 +13602,22 @@ function handleIncomingRemotePacket(data){
    if(remoteRole === 'host' && typeof handleHostMemberResign === 'function'){
     handleHostMemberResign(data);
    }
+  } else if(data.type === 'member_draw_offer'){
+   if(remoteRole === 'host' && typeof window.handleHostMemberDrawOffer === 'function') window.handleHostMemberDrawOffer(data);
+  } else if(data.type === 'member_draw_resp'){
+   if(remoteRole === 'host' && typeof window.handleHostMemberDrawResp === 'function') window.handleHostMemberDrawResp(data);
+  } else if(data.type === 'member_draw_offer_push'){
+   if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && typeof window.handleClientDrawOfferPush === 'function') window.handleClientDrawOfferPush(data);
+  } else if(data.type === 'member_draw_declined'){
+   if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && typeof window.handleClientDrawDeclined === 'function') window.handleClientDrawDeclined(data);
+  } else if(data.type === 'duel_draw_offer'){
+   if(remoteRole === 'host' && typeof window.handleHostDuelDrawOffer === 'function') window.handleHostDuelDrawOffer(data);
+  } else if(data.type === 'duel_draw_resp'){
+   if(remoteRole === 'host' && typeof window.handleHostDuelDrawResp === 'function') window.handleHostDuelDrawResp(data);
+  } else if(data.type === 'duel_draw_offer_push'){
+   if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && typeof window.handleClientDrawOfferPush === 'function') window.handleClientDrawOfferPush(data);
+  } else if(data.type === 'duel_draw_declined'){
+   if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode && typeof window.handleClientDrawDeclined === 'function') window.handleClientDrawDeclined(data);
   } else if(data.type === 'duel_challenge_req'){
    if(remoteRole === 'host' && typeof handleHostDuelChallengeReq === 'function') handleHostDuelChallengeReq(data);
   } else if(data.type === 'duel_challenge_resp'){
@@ -17256,9 +17330,12 @@ function startGameWithMembers(whiteId, blackId){
 
  const usedLogs = [];
  activeMemberMatch = {
+  cloudMatchId: 'hm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+  createdAt: Date.now(),
   whiteId: '', whiteCode: '', whiteName: '', whiteIsGift: false,
   blackId: '', blackCode: '', blackName: '', blackIsGift: false,
-  quotaDeducted: false
+  quotaDeducted: false,
+  eloApplied: false
  };
 
  // v142: Jatah TIDAK dipotong saat dijadwalkan! Baru dipotong otomatis saat bidak pertama berjalan.
@@ -18114,11 +18191,21 @@ let mpLastPongAt = 0;
 let mpPingTimer = null;
 
 function handleHostMemberResign(data){
- const side = (data.side === 'b') ? 'b' : 'w';
+ // v184: Wajib tentukan sisi yang menyerah dari memberCode vs whiteCode/blackCode agar pemenang & ELO TIDAK PERNAH kebalik!
+ const resignCode = String((data && data.memberCode) || '').trim().toUpperCase();
+ const actWCode = String((typeof activeMemberMatch !== 'undefined' && activeMemberMatch && activeMemberMatch.whiteCode) || '').trim().toUpperCase();
+ const actBCode = String((typeof activeMemberMatch !== 'undefined' && activeMemberMatch && activeMemberMatch.blackCode) || '').trim().toUpperCase();
+ let side = '';
+ if(resignCode && actWCode && resignCode === actWCode) side = 'w';
+ else if(resignCode && actBCode && resignCode === actBCode) side = 'b';
+ else if(data && (data.side === 'w' || data.side === 'b')) side = data.side;
+ if(!side) return;
+
  const loserLabel = side === 'w' ? 'Putih' : 'Hitam';
  const winnerSide = side === 'w' ? 'b' : 'w';
  const winnerLabel = winnerSide === 'w' ? 'Putih' : 'Hitam';
- const resignName = data.memberName || (side === 'w' ? getActiveWhiteDisplayName() : getActiveBlackDisplayName());
+ const resignName = (side === 'w' ? (activeMemberMatch && activeMemberMatch.whiteName) : (activeMemberMatch && activeMemberMatch.blackName))
+  || data.memberName || (side === 'w' ? getActiveWhiteDisplayName() : getActiveBlackDisplayName());
 
  clockActive = false;
  paintGameClocks();
@@ -18126,7 +18213,8 @@ function handleHostMemberResign(data){
  const stEl = document.getElementById('status');
  if(stEl) stEl.textContent = msg;
 
- const winnerName = winnerSide === 'w' ? getActiveWhiteDisplayName() : getActiveBlackDisplayName();
+ const winnerName = (winnerSide === 'w' ? (activeMemberMatch && activeMemberMatch.whiteName) : (activeMemberMatch && activeMemberMatch.blackName))
+  || (winnerSide === 'w' ? getActiveWhiteDisplayName() : getActiveBlackDisplayName());
  sendRemotePacket({
   type: 'member_resign_notice',
   side,
@@ -18136,9 +18224,8 @@ function handleHostMemberResign(data){
   message: msg
  }, true);
  if(typeof broadcastMemberWinNotice === 'function'){
-  broadcastMemberWinNotice(winnerSide, `🏳️ ${resignName} Menyerah`, winnerName);
- }
- if(typeof showHostMatchResultOverlay === 'function'){
+  broadcastMemberWinNotice(winnerSide, `🏳️ ${resignName} (${loserLabel}) Menyerah`, winnerName);
+ } else if(typeof showHostMatchResultOverlay === 'function'){
   showHostMatchResultOverlay(winnerName, resignName, winnerSide, `🏳️ ${resignName} (${loserLabel}) Menyerah`);
  }
 
@@ -18315,6 +18402,15 @@ handleClientMemberAuthReply = function(data){
 document.getElementById('mpResignBtn')?.addEventListener('click', () => {
  if(!mpAuthenticated || mpResigned || chess.game_over()) return;
  if(!confirm('Apakah Anda yakin ingin MENYERAH dari pertandingan ini?')) return;
+ // v184: Pastikan mpMySide cocok 100% dengan kode member pada jadwal aktif sebelum mengirim Menyerah
+ try{
+  const _myC = String(mpMyCode || '').trim().toUpperCase();
+  const _mm = (typeof activeMemberMatch !== 'undefined' && activeMemberMatch) ? activeMemberMatch : null;
+  if(_myC && _mm){
+   if(String(_mm.whiteCode || '').trim().toUpperCase() === _myC) mpMySide = 'w';
+   else if(String(_mm.blackCode || '').trim().toUpperCase() === _myC) mpMySide = 'b';
+  }
+ }catch(e){}
  mpResigned = true;
  clockActive = false;
  const sideName = mpMySide === 'w' ? 'Putih' : 'Hitam';
@@ -18966,7 +19062,15 @@ function handleIncomingCloudBackup(snap){
    if(typeof syncGiftSlotInputsUI === 'function') syncGiftSlotInputsUI();
   }
   if(snap.activeMemberMatch){
-   activeMemberMatch = Object.assign({ whiteId:'', whiteCode:'', whiteName:'', blackId:'', blackCode:'', blackName:'' }, snap.activeMemberMatch);
+   const _prevB = activeMemberMatch || {};
+   const _midB = snap.activeMemberMatch.cloudMatchId || _prevB.cloudMatchId || '';
+   const _sameB = (_prevB.cloudMatchId && _prevB.cloudMatchId === _midB)
+    || (String(_prevB.whiteCode || '').trim().toUpperCase() === String(snap.activeMemberMatch.whiteCode || '').trim().toUpperCase()
+     && String(_prevB.blackCode || '').trim().toUpperCase() === String(snap.activeMemberMatch.blackCode || '').trim().toUpperCase());
+   activeMemberMatch = Object.assign({ whiteId:'', whiteCode:'', whiteName:'', blackId:'', blackCode:'', blackName:'' }, snap.activeMemberMatch, {
+    quotaDeducted: Boolean(snap.activeMemberMatch.quotaDeducted || (_sameB && _prevB.quotaDeducted) || (typeof window.hasQuotaBeenDeductedForId === 'function' && window.hasQuotaBeenDeductedForId(_midB))),
+    eloApplied: Boolean(snap.activeMemberMatch.eloApplied || (_sameB && _prevB.eloApplied) || (typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(_midB)))
+   });
    if(typeof saveActiveMemberMatch === 'function') saveActiveMemberMatch();
   }
   if(snap.ann1 !== undefined && announceInput1){ announceInput1.value = snap.ann1; localStorage.setItem(announceKey1, snap.ann1); }
@@ -19387,8 +19491,8 @@ function showHostMatchResultOverlay(winnerName, loserName, winnerSide, reasonTex
  if(tr) tr.textContent = isDraw ? '🤝' : '🏆';
  if(ti) ti.textContent = isDraw ? 'PERTANDINGAN REMIS' : `${String(winnerName || wLabel).toUpperCase()} WIN!`;
  if(su) su.textContent = reasonText || (isDraw ? 'Hasil Seri (½ - ½)' : `Pemenang (${wLabel})`);
- // Jadwal bertanding selesai -> otomatis hapus jadwal aktif & kosongkan nama Member vs Member menunggu pemain baru
- if(typeof clearFinishedMemberSchedule === 'function') clearFinishedMemberSchedule();
+ // Jadwal bertanding selesai -> otomatis hapus jadwal aktif & kosongkan nama Member vs Member menunggu pemain baru (KECUALI overlay Duel!)
+ if(!window._v184SuppressMainEloAndClear && typeof clearFinishedMemberSchedule === 'function') clearFinishedMemberSchedule();
  if(lo) lo.textContent = (!isDraw && loserName) ? `Kalah: ${loserName} (${lLabel})` : '';
  ov.hidden = false;
 }
@@ -21140,28 +21244,38 @@ function handleHostDuelMove(data){
   if(side === 'w') duel.whiteSec += Number(duel.increment);
   else if(side === 'b') duel.blackSec += Number(duel.increment);
  }
- // v142: Potong jatah -1 kedua member tepat saat langkah pertama duel berjalan!
+ // v184: Potong jatah -1 kedua member tepat SEKALI saat langkah pertama duel berjalan (kunci lokal + Cloud)
  if(!duel.quotaDeducted && duel.moveCount >= 1){
   duel.quotaDeducted = true;
-  const mW = memberList.find(m => String(m.code || '').trim().toUpperCase() === duel.whiteCode);
-  const mB = memberList.find(m => String(m.code || '').trim().toUpperCase() === duel.blackCode);
-  if(mW){
-   mW.quota = Math.max(0, (Number(mW.quota) || 0) - 1);
-   mW.played = (Number(mW.played) || 0) + 1;
+  if(typeof window.hasQuotaBeenDeductedForId !== 'function' || !window.hasQuotaBeenDeductedForId(duel.id)){
+   if(typeof window.markQuotaDeductedForId === 'function') window.markQuotaDeductedForId(duel.id);
+   if(typeof window.markQuotaDeductedInCloudV184 === 'function') window.markQuotaDeductedInCloudV184(duel.id, duel.whiteCode, duel.blackCode, 'host_duel');
+   const mW = memberList.find(m => String(m.code || '').trim().toUpperCase() === String(duel.whiteCode || '').trim().toUpperCase());
+   const mB = memberList.find(m => String(m.code || '').trim().toUpperCase() === String(duel.blackCode || '').trim().toUpperCase());
+   if(mW){
+    mW.quota = Math.max(0, (Number(mW.quota) || 0) - 1);
+    mW.played = (Number(mW.played) || 0) + 1;
+   }
+   if(mB){
+    mB.quota = Math.max(0, (Number(mB.quota) || 0) - 1);
+    mB.played = (Number(mB.played) || 0) + 1;
+   }
+   saveMemberList();
+   if(typeof renderMemberUI === 'function') renderMemberUI();
+   if(typeof broadcastHostStateIfNeeded === 'function') broadcastHostStateIfNeeded();
   }
-  if(mB){
-   mB.quota = Math.max(0, (Number(mB.quota) || 0) - 1);
-   mB.played = (Number(mB.played) || 0) + 1;
-  }
-  saveMemberList();
-  if(typeof renderMemberUI === 'function') renderMemberUI();
-  if(typeof broadcastHostStateIfNeeded === 'function') broadcastHostStateIfNeeded();
  }
  duel.lastMove = { from: mv.from, to: mv.to };
  duel.turn = c.turn();
  duel.lastTickAt = Date.now();
+ duel.noCaptureHalfMoves = mv.captured ? 0 : ((Number(duel.noCaptureHalfMoves) || 0) + 1);
 
- if(c.game_over()){
+ if(duel.noCaptureHalfMoves >= 100 && duel.status === 'playing'){
+  duel.status = 'finished';
+  duel.winnerSide = 'd';
+  duel.winnerName = 'REMIS';
+  duel.reason = 'Remis Otomatis (50 Langkah Tanpa Makan Bidak)';
+ } else if(c.game_over()){
   duel.status = 'finished';
   if(c.in_checkmate()){
    duel.winnerSide = (c.turn() === 'w') ? 'b' : 'w';
@@ -21353,7 +21467,8 @@ function syncBroadcastDuelToHost3D(duel, mv, clockOnly){
 
   if(duel.status === 'finished' && typeof showHostMatchResultOverlay === 'function'){
    const loserName = duel.winnerSide === 'w' ? duel.blackName : (duel.winnerSide === 'b' ? duel.whiteName : '');
-   showHostMatchResultOverlay(duel.winnerName, loserName, duel.winnerSide, duel.reason);
+   window._v184SuppressMainEloAndClear = true;
+   try{ showHostMatchResultOverlay(duel.winnerName, loserName, duel.winnerSide, duel.reason); }finally{ window._v184SuppressMainEloAndClear = false; }
   }
  }catch(e){}
  isApplyingRemoteAction = false;
@@ -22945,10 +23060,75 @@ if(typeof checkMemberAutoLogoutFromStatus === 'function'){
 // =========================================================================
 // v142: POTONG JATAH MEMBER / GIFT OTOMATIS HANYA SAAT BIDAK PERTAMA BERJALAN
 // =========================================================================
+// v184: Kunci Atomik Persisten (localStorage + Firebase) agar 1 pertandingan TIDAK PERNAH memotong jatah atau menghitung ELO >1x
+const QUOTA_LOCK_STORAGE_KEY_V184 = 'chessStudioQuotaDeductedIdsV184';
+const ELO_LOCK_STORAGE_KEY_V184 = 'chessStudioEloAppliedIdsV184';
+
+function _readLockSetV184(storageKey){
+ try{
+  const raw = localStorage.getItem(storageKey);
+  const arr = raw ? JSON.parse(raw) : [];
+  return Array.isArray(arr) ? arr : [];
+ }catch(e){ return []; }
+}
+function _saveLockSetV184(storageKey, arr){
+ try{ localStorage.setItem(storageKey, JSON.stringify(arr.slice(-250))); }catch(e){}
+}
+window.hasQuotaBeenDeductedForId = function(id){
+ const k = String(id || '').trim();
+ if(!k) return false;
+ return _readLockSetV184(QUOTA_LOCK_STORAGE_KEY_V184).includes(k);
+};
+window.markQuotaDeductedForId = function(id){
+ const k = String(id || '').trim();
+ if(!k) return;
+ const arr = _readLockSetV184(QUOTA_LOCK_STORAGE_KEY_V184);
+ if(!arr.includes(k)){ arr.push(k); _saveLockSetV184(QUOTA_LOCK_STORAGE_KEY_V184, arr); }
+};
+window.hasEloBeenAppliedForId = function(id){
+ const k = String(id || '').trim();
+ if(!k) return false;
+ return _readLockSetV184(ELO_LOCK_STORAGE_KEY_V184).includes(k);
+};
+window.markEloAppliedForId = function(id){
+ const k = String(id || '').trim();
+ if(!k) return;
+ const arr = _readLockSetV184(ELO_LOCK_STORAGE_KEY_V184);
+ if(!arr.includes(k)){ arr.push(k); _saveLockSetV184(ELO_LOCK_STORAGE_KEY_V184, arr); }
+};
+window.markQuotaDeductedInCloudV184 = function(id, wCode, bCode, kind){
+ const k = String(id || '').trim();
+ if(!k) return;
+ try{
+  const fb = (typeof getSavedFirebaseCloudUrl === 'function' && getSavedFirebaseCloudUrl()) || 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const rc = String((typeof currentRoomCode !== 'undefined' && currentRoomCode) || (typeof FIXED_MEMBER_ROOM_CODE !== 'undefined' && FIXED_MEMBER_ROOM_CODE) || 'KOKOARENA').replace(/[^A-Za-z0-9_-]/g, '');
+  fetch(`${String(fb).replace(/\/+$/, '')}/chessstudio_live_${rc}/quota_deducted/${encodeURIComponent(k)}.json`, {
+   method: 'PUT',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ ts: Date.now(), whiteCode: String(wCode || '').trim().toUpperCase(), blackCode: String(bCode || '').trim().toUpperCase(), kind: kind || 'host' })
+  }).catch(() => {});
+ }catch(e){}
+};
+window.markEloAppliedInCloudV184 = function(id, summary){
+ const k = String(id || '').trim();
+ if(!k) return;
+ try{
+  const fb = (typeof getSavedFirebaseCloudUrl === 'function' && getSavedFirebaseCloudUrl()) || 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
+  const rc = String((typeof currentRoomCode !== 'undefined' && currentRoomCode) || (typeof FIXED_MEMBER_ROOM_CODE !== 'undefined' && FIXED_MEMBER_ROOM_CODE) || 'KOKOARENA').replace(/[^A-Za-z0-9_-]/g, '');
+  fetch(`${String(fb).replace(/\/+$/, '')}/chessstudio_live_${rc}/elo_applied/${encodeURIComponent(k)}.json`, {
+   method: 'PUT',
+   headers: { 'Content-Type': 'application/json' },
+   body: JSON.stringify({ ts: Date.now(), summary: summary || '' })
+  }).catch(() => {});
+ }catch(e){}
+};
+
 function deductActiveMemberMatchQuotaOnce(){
  if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode) return;
  if(typeof isLiveAnalysisTab !== 'undefined' && isLiveAnalysisTab) return;
  if(typeof currentChessMode !== 'undefined' && currentChessMode !== 'play') return;
+ if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId) return;
+ if(typeof window.isMatchReplayActive !== 'undefined' && window.isMatchReplayActive) return;
  if(typeof activeMemberMatch === 'undefined' || !activeMemberMatch) return;
  if(activeMemberMatch.quotaDeducted) return;
  if(typeof chess === 'undefined' || !chess || chess.history().length < 1) return;
@@ -22957,8 +23137,20 @@ function deductActiveMemberMatchQuotaOnce(){
  const hasB = Boolean(activeMemberMatch.blackCode || activeMemberMatch.blackId);
  if(!hasW && !hasB) return;
 
- // Kunci segera agar tidak pernah terpotong dua kali dalam 1 pertandingan
+ const matchKey = String(activeMemberMatch.cloudMatchId || '').trim()
+  || ('hm_local_' + String(activeMemberMatch.whiteCode || '').trim().toUpperCase() + '_' + String(activeMemberMatch.blackCode || '').trim().toUpperCase() + '_' + String(activeMemberMatch.createdAt || '0'));
+ activeMemberMatch.cloudMatchId = activeMemberMatch.cloudMatchId || matchKey;
+
+ if(window.hasQuotaBeenDeductedForId(matchKey)){
+  activeMemberMatch.quotaDeducted = true;
+  if(typeof saveActiveMemberMatch === 'function') saveActiveMemberMatch();
+  return;
+ }
+
+ // Kunci segera di memori, localStorage, dan Cloud agar tidak pernah terpotong dua kali dalam 1 pertandingan
  activeMemberMatch.quotaDeducted = true;
+ window.markQuotaDeductedForId(matchKey);
+ window.markQuotaDeductedInCloudV184(matchKey, activeMemberMatch.whiteCode, activeMemberMatch.blackCode, 'host_main');
  let memberChanged = false;
  let giftChanged = false;
 
@@ -23633,6 +23825,8 @@ function computeChessComEloDelta(ratingA, ratingB, scoreA, gamesA){
 function applyEloResultBetweenMembers(mWhite, mBlack, winnerSide){
  if(!window.isHostEloEnabled()) return null;
  if(!mWhite || !mBlack || mWhite.id === mBlack.id) return null;
+ // v184: Validasi ketat winnerSide — hanya terima 'w', 'b', atau 'd' (cegah string liar terhitung jadi remis / ELO kebalik!)
+ if(winnerSide !== 'w' && winnerSide !== 'b' && winnerSide !== 'd') return null;
 
  const oldW = (typeof mWhite.elo === 'number' && Number.isFinite(mWhite.elo)) ? Math.round(mWhite.elo) : 1000;
  const oldB = (typeof mBlack.elo === 'number' && Number.isFinite(mBlack.elo)) ? Math.round(mBlack.elo) : 1000;
@@ -23670,26 +23864,45 @@ function applyEloResultBetweenMembers(mWhite, mBlack, winnerSide){
 
 window.applyEloForActiveMemberMatchIfEnabled = function(winnerSide){
  if(!window.isHostEloEnabled()) return null;
+ if(winnerSide !== 'w' && winnerSide !== 'b' && winnerSide !== 'd') return null;
  if(typeof activeMemberMatch === 'undefined' || !activeMemberMatch) return null;
  if(activeMemberMatch.eloApplied) return null;
  if(activeMemberMatch.whiteIsGift || activeMemberMatch.blackIsGift) return null;
 
  const wCode = String(activeMemberMatch.whiteCode || '').trim().toUpperCase();
  const bCode = String(activeMemberMatch.blackCode || '').trim().toUpperCase();
- if(!wCode || !bCode) return null;
+ if(!wCode || !bCode || wCode === bCode) return null;
+
+ const eloKey = String(activeMemberMatch.cloudMatchId || '').trim() || ('hm_elo_' + wCode + '_' + bCode + '_' + String(activeMemberMatch.createdAt || '0'));
+ if(typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(eloKey)){
+  activeMemberMatch.eloApplied = true;
+  if(typeof saveActiveMemberMatch === 'function') saveActiveMemberMatch();
+  return null;
+ }
 
  const mW = memberList.find(m => String(m.code || '').trim().toUpperCase() === wCode);
  const mB = memberList.find(m => String(m.code || '').trim().toUpperCase() === bCode);
  if(!mW || !mB) return null;
 
  activeMemberMatch.eloApplied = true;
+ if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(eloKey);
  if(typeof saveActiveMemberMatch === 'function') saveActiveMemberMatch();
- return applyEloResultBetweenMembers(mW, mB, winnerSide);
+ const res = applyEloResultBetweenMembers(mW, mB, winnerSide);
+ if(res && typeof window.markEloAppliedInCloudV184 === 'function'){
+  window.markEloAppliedInCloudV184(eloKey, `${res.whiteName}:${res.newW} vs ${res.blackName}:${res.newB}`);
+ }
+ return res;
 };
 
 window.applyEloForDuelIfEnabled = function(duel){
  if(!window.isHostEloEnabled()) return null;
  if(!duel || duel.status !== 'finished' || duel.eloApplied) return null;
+ const ws = duel.winnerSide;
+ if(ws !== 'w' && ws !== 'b' && ws !== 'd') return null;
+ if(typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(duel.id)){
+  duel.eloApplied = true;
+  return null;
+ }
  const wCode = String(duel.whiteCode || '').trim().toUpperCase();
  const bCode = String(duel.blackCode || '').trim().toUpperCase();
  const mW = memberList.find(m => String(m.code || '').trim().toUpperCase() === wCode);
@@ -23697,9 +23910,13 @@ window.applyEloForDuelIfEnabled = function(duel){
  if(!mW || !mB) return null;
 
  duel.eloApplied = true;
- const res = applyEloResultBetweenMembers(mW, mB, duel.winnerSide || 'd');
+ if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(duel.id);
+ const res = applyEloResultBetweenMembers(mW, mB, ws);
  if(res){
   duel.eloSummary = `${res.whiteName}: ${res.newW} (${res.dW >= 0 ? '+' : ''}${res.dW}) · ${res.blackName}: ${res.newB} (${res.dB >= 0 ? '+' : ''}${res.dB})`;
+  if(typeof window.markEloAppliedInCloudV184 === 'function'){
+   window.markEloAppliedInCloudV184(duel.id, duel.eloSummary);
+  }
  }
  return res;
 };
@@ -23708,7 +23925,7 @@ window.applyEloForDuelIfEnabled = function(duel){
 if(typeof showHostMatchResultOverlay === 'function'){
  const _v145OrigShowRes = showHostMatchResultOverlay;
  showHostMatchResultOverlay = function(winnerName, loserName, winnerSide, reasonText){
-  const eloRes = (!window.isMatchReplayActive && typeof window.applyEloForActiveMemberMatchIfEnabled === 'function')
+  const eloRes = (!window.isMatchReplayActive && !window._v184SuppressMainEloAndClear && typeof window.applyEloForActiveMemberMatchIfEnabled === 'function')
    ? window.applyEloForActiveMemberMatchIfEnabled(winnerSide)
    : null;
   const ret = _v145OrigShowRes.apply(this, arguments);
@@ -26203,8 +26420,7 @@ document.getElementById('certPrintBtn')?.addEventListener('click', () => {
  const dataUrl = canvas.toDataURL('image/png');
  const win = window.open('', '_blank');
  if(!win){ alert('Izinkan pop-up browser untuk mencetak sertifikat.'); return; }
- win.document.write(`<!doctype html><html><head><title>Cetak Sertifikat</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;display:grid;place-items:center;background:#000}img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body><img src="${dataUrl}" onload="window.print();">
-</body></html>`);
+ win.document.write(`<!doctype html><html><head><title>Cetak Sertifikat</title><style>@page{size:A4 landscape;margin:0}html,body{margin:0;padding:0;width:100%;height:100%;display:grid;place-items:center;background:#000}img{max-width:100%;max-height:100%;object-fit:contain}</style></head><body><img src="${dataUrl}" onload="window.print();"></body></html>`);
  win.document.close();
 });
 
@@ -27690,6 +27906,70 @@ body.member-spectator-3d .stage-wrap{
   }
  }, 1500);
 
+ window.applyCloudDuelEloHelperV184 = async function(finDuel, myCodeOpt){
+  try{
+   if(!finDuel || !finDuel.id || finDuel.status !== 'finished') return;
+   const ws = finDuel.winnerSide;
+   if(ws !== 'w' && ws !== 'b' && ws !== 'd') return;
+   if(typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(finDuel.id)) return;
+   const alreadyElo = await fbGet('elo_applied/' + finDuel.id);
+   if(alreadyElo){
+    if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(finDuel.id);
+    return;
+   }
+   const vault = await fetchCloudVault(true);
+   if(!vault || !vault.eloEnabled || !Array.isArray(vault.memberList)) return;
+   const wC = String(finDuel.whiteCode || '').trim().toUpperCase();
+   const bC = String(finDuel.blackCode || '').trim().toUpperCase();
+   if(!wC || !bC || wC === bC) return;
+   const mW = vault.memberList.find(m => String(m.code || '').trim().toUpperCase() === wC);
+   const mB = vault.memberList.find(m => String(m.code || '').trim().toUpperCase() === bC);
+   if(!mW || !mB) return;
+
+   if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(finDuel.id);
+   await fbPut('elo_applied/' + finDuel.id, { ts: Date.now(), whiteCode: wC, blackCode: bC, winnerSide: ws });
+
+   const oldW = (typeof mW.elo === 'number' && Number.isFinite(mW.elo)) ? Math.round(mW.elo) : 1000;
+   const oldB = (typeof mB.elo === 'number' && Number.isFinite(mB.elo)) ? Math.round(mB.elo) : 1000;
+   const scoreW = ws === 'w' ? 1 : (ws === 'b' ? 0 : 0.5);
+   const scoreB = 1 - scoreW;
+   const calcD = (rA, rB, sA, gA) => {
+    const expA = 1 / (1 + Math.pow(10, (rB - rA) / 400));
+    const K = (Number(gA) || 0) < 10 ? 40 : ((Number(gA) || 0) < 30 ? 32 : 24);
+    let d = Math.round(K * (sA - expA));
+    if(sA === 1 && d < 1) d = 1;
+    if(sA === 0 && d > -1) d = -1;
+    return d;
+   };
+   const dW = calcD(oldW, oldB, scoreW, mW.eloGames);
+   const dB = calcD(oldB, oldW, scoreB, mB.eloGames);
+   mW.elo = Math.max(100, oldW + dW);
+   mB.elo = Math.max(100, oldB + dB);
+   mW.eloGames = (Number(mW.eloGames) || 0) + 1;
+   mB.eloGames = (Number(mB.eloGames) || 0) + 1;
+   if(ws === 'w'){ mW.wins = (Number(mW.wins)||0)+1; mB.losses = (Number(mB.losses)||0)+1; }
+   else if(ws === 'b'){ mB.wins = (Number(mB.wins)||0)+1; mW.losses = (Number(mW.losses)||0)+1; }
+   else { mW.draws = (Number(mW.draws)||0)+1; mB.draws = (Number(mB.draws)||0)+1; }
+
+   vault.savedAt = Date.now();
+   vault.updatedAt = vault.savedAt;
+   vault.hostId = 'cloud247';
+   await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(vault)
+   });
+   cloudVaultCache = vault;
+   cloudVaultFetchedAt = Date.now();
+   const myC = String(myCodeOpt || (typeof mpMyCode !== 'undefined' ? mpMyCode : '') || '').trim().toUpperCase();
+   const meNow = vault.memberList.find(x => String(x.code || '').trim().toUpperCase() === myC);
+   if(meNow && typeof window.mpMyElo !== 'undefined'){
+    window.mpMyElo = Math.round(Number(meNow.elo) || 1000);
+    if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
+   }
+  }catch(e){}
+ };
+
  if(typeof window.sendRemotePacket === 'function'){
   const _origSendRemote = window.sendRemotePacket;
   window.sendRemotePacket = function(pkt, allowDuringApply){
@@ -27926,16 +28206,81 @@ body.member-spectator-3d .stage-wrap{
     payload.updatedAt = Date.now();
     delete payload._timeoutSent;
 
-    // v170: Potong slot bermain (-1x) kedua member di Cloud Vault pada langkah pertama duel!
-    const needDeduct = (!payload.quotaDeducted && (Number(payload.moveCount) || 0) >= 1);
+    // v184: Helper hitung & simpan ELO Duel ke Cloud Vault tepat SEKALI (anti-dobel & anti-kebalik)
+    async function applyCloudDuelEloOnce(finDuel){
+     try{
+      if(!finDuel || !finDuel.id || finDuel.status !== 'finished') return;
+      const ws = finDuel.winnerSide;
+      if(ws !== 'w' && ws !== 'b' && ws !== 'd') return;
+      if(typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(finDuel.id)) return;
+      const alreadyElo = await fbGet('elo_applied/' + finDuel.id);
+      if(alreadyElo){
+       if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(finDuel.id);
+       return;
+      }
+      const vault = await fetchCloudVault(true);
+      if(!vault || !vault.eloEnabled || !Array.isArray(vault.memberList)) return;
+      const wC = String(finDuel.whiteCode || '').trim().toUpperCase();
+      const bC = String(finDuel.blackCode || '').trim().toUpperCase();
+      if(!wC || !bC || wC === bC) return;
+      const mW = vault.memberList.find(m => String(m.code || '').trim().toUpperCase() === wC);
+      const mB = vault.memberList.find(m => String(m.code || '').trim().toUpperCase() === bC);
+      if(!mW || !mB) return;
+
+      if(typeof window.markEloAppliedForId === 'function') window.markEloAppliedForId(finDuel.id);
+      await fbPut('elo_applied/' + finDuel.id, { ts: Date.now(), whiteCode: wC, blackCode: bC, winnerSide: ws });
+
+      const oldW = (typeof mW.elo === 'number' && Number.isFinite(mW.elo)) ? Math.round(mW.elo) : 1000;
+      const oldB = (typeof mB.elo === 'number' && Number.isFinite(mB.elo)) ? Math.round(mB.elo) : 1000;
+      const scoreW = ws === 'w' ? 1 : (ws === 'b' ? 0 : 0.5);
+      const scoreB = 1 - scoreW;
+      const calcD = (rA, rB, sA, gA) => {
+       const expA = 1 / (1 + Math.pow(10, (rB - rA) / 400));
+       const K = (Number(gA) || 0) < 10 ? 40 : ((Number(gA) || 0) < 30 ? 32 : 24);
+       let d = Math.round(K * (sA - expA));
+       if(sA === 1 && d < 1) d = 1;
+       if(sA === 0 && d > -1) d = -1;
+       return d;
+      };
+      const dW = calcD(oldW, oldB, scoreW, mW.eloGames);
+      const dB = calcD(oldB, oldW, scoreB, mB.eloGames);
+      mW.elo = Math.max(100, oldW + dW);
+      mB.elo = Math.max(100, oldB + dB);
+      mW.eloGames = (Number(mW.eloGames) || 0) + 1;
+      mB.eloGames = (Number(mB.eloGames) || 0) + 1;
+      if(ws === 'w'){ mW.wins = (Number(mW.wins)||0)+1; mB.losses = (Number(mB.losses)||0)+1; }
+      else if(ws === 'b'){ mB.wins = (Number(mB.wins)||0)+1; mW.losses = (Number(mW.losses)||0)+1; }
+      else { mW.draws = (Number(mW.draws)||0)+1; mB.draws = (Number(mB.draws)||0)+1; }
+
+      vault.savedAt = Date.now();
+      vault.updatedAt = vault.savedAt;
+      vault.hostId = 'cloud247';
+      await fetch(`${FB_BASE()}/chessstudio_vault_${ROOM_KEY()}.json`, {
+       method: 'PUT',
+       headers: { 'Content-Type': 'application/json' },
+       body: JSON.stringify(vault)
+      });
+      cloudVaultCache = vault;
+      cloudVaultFetchedAt = Date.now();
+      const meNow = vault.memberList.find(x => String(x.code || '').trim().toUpperCase() === myC);
+      if(meNow && typeof window.mpMyElo !== 'undefined'){
+       window.mpMyElo = Math.round(Number(meNow.elo) || 1000);
+       if(typeof renderMemberDashboardUI === 'function') renderMemberDashboardUI();
+      }
+     }catch(e){}
+    }
+
+    // v184: Potong slot bermain (-1x) kedua member di Cloud Vault tepat SEKALI pada langkah pertama duel!
+    const needDeduct = (!payload.quotaDeducted && (Number(payload.moveCount) || 0) >= 1 && !(typeof window.hasQuotaBeenDeductedForId === 'function' && window.hasQuotaBeenDeductedForId(dId)));
     if(needDeduct){
      payload.quotaDeducted = true;
      mpCurrentDuel.quotaDeducted = true;
+     if(typeof window.markQuotaDeductedForId === 'function') window.markQuotaDeductedForId(dId);
      (async () => {
       try{
        const already = await fbGet('quota_deducted/' + dId);
        if(already) return;
-       await fbPut('quota_deducted/' + dId, { ts: Date.now(), whiteCode: payload.whiteCode, blackCode: payload.blackCode });
+       await fbPut('quota_deducted/' + dId, { ts: Date.now(), whiteCode: payload.whiteCode, blackCode: payload.blackCode, kind: 'cloud_duel' });
        const vault = await fetchCloudVault(true);
        if(!vault || !Array.isArray(vault.memberList)) return;
        const wC = String(payload.whiteCode || '').trim().toUpperCase();
@@ -27982,6 +28327,7 @@ body.member-spectator-3d .stage-wrap{
     }
     fbPut('duels/' + dId, payload).then(ok => {
      if(ok && payload.status !== 'playing'){
+      applyCloudDuelEloOnce(payload);
       closeDuelStream();
       fbActiveDuelId = '';
       fbDelete('active_duel_of/' + myC);
@@ -27992,8 +28338,12 @@ body.member-spectator-3d .stage-wrap{
     const dId = pkt.duelId || fbActiveDuelId;
     if(!dId || typeof mpCurrentDuel === 'undefined' || !mpCurrentDuel || mpCurrentDuel.id !== dId) return res;
     if(mpCurrentDuel.status !== 'playing') return res;
-    const winSide = (myC === mpCurrentDuel.whiteCode) ? 'b' : 'w';
     const payload = normalizeDuelObj(Object.assign({}, mpCurrentDuel));
+    const wC = String(payload.whiteCode || '').trim().toUpperCase();
+    const bC = String(payload.blackCode || '').trim().toUpperCase();
+    const loserC = String(pkt.loserCode || myC || '').trim().toUpperCase();
+    if(loserC !== wC && loserC !== bC) return res;
+    const winSide = (loserC === wC) ? 'b' : 'w';
     payload.status = 'finished';
     payload.winnerSide = winSide;
     payload.winnerName = (winSide === 'w') ? payload.whiteName : payload.blackName;
@@ -28003,6 +28353,7 @@ body.member-spectator-3d .stage-wrap{
     delete payload._timeoutSent;
     fbPut('duels/' + dId, payload).then(() => {
      applyIncomingFirebaseDuel(payload, myC);
+     if(typeof window.applyCloudDuelEloHelperV184 === 'function') window.applyCloudDuelEloHelperV184(payload, myC);
     });
 
    } else if(pkt.type === 'duel_resign'){
@@ -28012,7 +28363,11 @@ body.member-spectator-3d .stage-wrap{
      if(!duelRaw) return;
      const duel = normalizeDuelObj(duelRaw);
      if(duel.status !== 'playing') return;
-     const winSide = (myC === duel.whiteCode) ? 'b' : 'w';
+     const wC = String(duel.whiteCode || '').trim().toUpperCase();
+     const bC = String(duel.blackCode || '').trim().toUpperCase();
+     const loserC = String(pkt.memberCode || myC || '').trim().toUpperCase();
+     if(loserC !== wC && loserC !== bC) return;
+     const winSide = (loserC === wC) ? 'b' : 'w';
      duel.status = 'finished';
      duel.winnerSide = winSide;
      duel.winnerName = (winSide === 'w') ? duel.whiteName : duel.blackName;
@@ -28021,6 +28376,7 @@ body.member-spectator-3d .stage-wrap{
      duel.updatedAt = Date.now();
      await fbPut('duels/' + dId, duel);
      applyIncomingFirebaseDuel(duel, myC);
+     if(typeof window.applyCloudDuelEloHelperV184 === 'function') window.applyCloudDuelEloHelperV184(duel, myC);
     });
 
    } else if(pkt.type === 'duel_emote_send'){
@@ -28129,7 +28485,7 @@ body.member-spectator-3d .stage-wrap{
  if(window.__fullCloudFirstV172) return;
  window.__fullCloudFirstV172 = true;
 
- const APP_BUILD_VERSION = 182;
+ const APP_BUILD_VERSION = 184;
  window.APP_BUILD_VERSION = APP_BUILD_VERSION;
 
  const DEFAULT_FB_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -28298,9 +28654,11 @@ body.member-spectator-3d .stage-wrap{
 
  async function deductScheduledMatchQuotaInCloud(mObj){
   if(!mObj || !mObj.matchId) return;
+  if(typeof window.hasQuotaBeenDeductedForId === 'function' && window.hasQuotaBeenDeductedForId(mObj.matchId)) return;
   const wC = String(mObj.whiteCode || '').trim().toUpperCase();
   const bC = String(mObj.blackCode || '').trim().toUpperCase();
   if(!wC && !bC) return;
+  if(typeof window.markQuotaDeductedForId === 'function') window.markQuotaDeductedForId(mObj.matchId);
   try{
    const checkRes = await fetch(quotaDeductedUrl(mObj.matchId), { cache: 'no-store' });
    const already = checkRes.ok ? await checkRes.json() : null;
@@ -28463,7 +28821,13 @@ body.member-spectator-3d .stage-wrap{
   isApplyingCloudHostMatch = true;
   try{
    if(d.memberMatch && typeof activeMemberMatch !== 'undefined'){
-    activeMemberMatch = Object.assign({}, d.memberMatch, { cloudMatchId: d.matchId });
+    const _prevMM = activeMemberMatch || {};
+    const _sameMM = (_prevMM.cloudMatchId && _prevMM.cloudMatchId === d.matchId)
+     || (String(_prevMM.whiteCode || '').trim().toUpperCase() === String(d.memberMatch.whiteCode || '').trim().toUpperCase()
+      && String(_prevMM.blackCode || '').trim().toUpperCase() === String(d.memberMatch.blackCode || '').trim().toUpperCase());
+    const _qLocked = Boolean(d.quotaDeducted || d.memberMatch.quotaDeducted || (_sameMM && _prevMM.quotaDeducted) || (typeof window.hasQuotaBeenDeductedForId === 'function' && window.hasQuotaBeenDeductedForId(d.matchId)));
+    const _eLocked = Boolean(d.eloApplied || d.memberMatch.eloApplied || (_sameMM && _prevMM.eloApplied) || (typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(d.matchId)));
+    activeMemberMatch = Object.assign({}, d.memberMatch, { cloudMatchId: d.matchId, quotaDeducted: _qLocked, eloApplied: _eLocked });
    }
    if(typeof chess !== 'undefined' && chess && boardChanged){
     const prevPieces = curBoardFen.replace(/[^a-zA-Z]/g, '').length;
@@ -28509,10 +28873,16 @@ body.member-spectator-3d .stage-wrap{
 
    if(d.status === 'finished' || d.resigned){
     saveFinishedCloudMatchToArchive(d);
-    if(d.resigned && d.winnerName && typeof showHostMatchResultOverlay === 'function'){
-     const loserSide = d.winnerSide === 'w' ? 'Hitam' : 'Putih';
-     const loserName = d.winnerSide === 'w' ? (d.blackName || 'Hitam') : (d.whiteName || 'Putih');
-     showHostMatchResultOverlay(`${d.winnerName} MENANG!`, `${loserName} (${loserSide}) ${d.reason || 'Menyerah'}`, `${loserName} kalah`);
+    if(typeof showHostMatchResultOverlay === 'function'){
+     const ws = (d.winnerSide === 'w' || d.winnerSide === 'b' || d.winnerSide === 'd') ? d.winnerSide : '';
+     if(d.resigned && (ws === 'w' || ws === 'b')){
+      const wName = d.winnerName || (ws === 'w' ? (d.whiteName || 'Putih') : (d.blackName || 'Hitam'));
+      const loserSide = ws === 'w' ? 'Hitam' : 'Putih';
+      const loserName = ws === 'w' ? (d.blackName || 'Hitam') : (d.whiteName || 'Putih');
+      showHostMatchResultOverlay(wName, loserName, ws, `🏳️ ${loserName} (${loserSide}) ${d.reason || 'Menyerah'}`);
+     } else if(ws === 'd' && d.reason){
+      showHostMatchResultOverlay('REMIS', '', 'd', d.reason);
+     }
     }
    }
   }catch(e){}
@@ -28535,9 +28905,12 @@ body.member-spectator-3d .stage-wrap{
    }
   }
 
+  const _freshMid = (typeof activeMemberMatch !== 'undefined' && activeMemberMatch && activeMemberMatch.cloudMatchId)
+   ? activeMemberMatch.cloudMatchId
+   : ('hm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
   const payload = buildHostMatchCloudPayload(
    forceNewId
-    ? Object.assign({ matchId: 'hm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6), rev: 0, moves: [] }, override || {})
+    ? Object.assign({ matchId: _freshMid, rev: 0, moves: [] }, override || {})
     : override
   );
   if(!payload) return;
@@ -28740,6 +29113,7 @@ body.member-spectator-3d .stage-wrap{
  async function commitMemberMoveToCloudSafely(pkt, myC){
   // Jika cloudHostMatch belum dimuat, tarik dulu dari Cloud agar TIDAK membuat matchId palsu!
   let base = cloudHostMatch ? Object.assign({}, cloudHostMatch) : await readLiveHostMatch();
+  const hasOfficialCloudMatchId = Boolean(base && base.matchId && base.status !== 'cleared');
   if(!base || !base.matchId || base.status === 'cleared'){
    base = {
     matchId: cloudHostMatchId || ('hm_' + Date.now()),
@@ -28802,7 +29176,7 @@ body.member-spectator-3d .stage-wrap{
   cloudHostMatchRev = nextRev;
   await writeLiveHostMatch(base);
 
-  if(!base.quotaDeducted && newPly >= 1){
+  if(hasOfficialCloudMatchId && !base.quotaDeducted && newPly >= 1){
    base.quotaDeducted = true;
    deductScheduledMatchQuotaInCloud(base);
   }
@@ -28834,20 +29208,28 @@ body.member-spectator-3d .stage-wrap{
      commitMemberMoveToCloudSafely(pkt, myC);
     } else if(pkt.type === 'member_resign' && myC && cloudHostMatch){
      const base = Object.assign({}, cloudHostMatch);
-     const winSide = (pkt.side === 'w') ? 'b' : 'w';
-     base.rev = Math.max((Number(base.rev) || 0) + 1, cloudHostMatchRev + 1);
-     base.status = 'finished';
-     base.resigned = true;
-     base.clockActive = false;
-     base.winnerSide = winSide;
-     base.winnerName = (winSide === 'w') ? (base.whiteName || 'Putih') : (base.blackName || 'Hitam');
-     base.reason = 'Menyerah';
-     base.updatedAt = Date.now();
-     base.updatedBy = myC;
-     cloudHostMatch = base;
-     cloudHostMatchRev = base.rev;
-     writeLiveHostMatch(base);
-     saveFinishedCloudMatchToArchive(base);
+     const bwC = String(base.whiteCode || '').trim().toUpperCase();
+     const bbC = String(base.blackCode || '').trim().toUpperCase();
+     let resignSide = '';
+     if(myC && bwC && myC === bwC) resignSide = 'w';
+     else if(myC && bbC && myC === bbC) resignSide = 'b';
+     else if(pkt.side === 'w' || pkt.side === 'b') resignSide = pkt.side;
+     if(resignSide){
+      const winSide = (resignSide === 'w') ? 'b' : 'w';
+      base.rev = Math.max((Number(base.rev) || 0) + 1, cloudHostMatchRev + 1);
+      base.status = 'finished';
+      base.resigned = true;
+      base.clockActive = false;
+      base.winnerSide = winSide;
+      base.winnerName = (winSide === 'w') ? (base.whiteName || 'Putih') : (base.blackName || 'Hitam');
+      base.reason = 'Menyerah';
+      base.updatedAt = Date.now();
+      base.updatedBy = myC;
+      cloudHostMatch = base;
+      cloudHostMatchRev = base.rev;
+      writeLiveHostMatch(base);
+      saveFinishedCloudMatchToArchive(base);
+     }
     }
    }
    return r;
@@ -29252,7 +29634,11 @@ body.member-spectator-3d .stage-wrap{
     window.hostMatchStartFen = s.startFen || '';
     window.hostIs960MatchActive = Boolean(s.is960);
     if(s.activeMemberMatch && typeof activeMemberMatch !== 'undefined'){
-     activeMemberMatch = Object.assign({}, s.activeMemberMatch);
+     const _curMM = activeMemberMatch || {};
+     const _midR = s.activeMemberMatch.cloudMatchId || _curMM.cloudMatchId || '';
+     const _qR = Boolean(s.activeMemberMatch.quotaDeducted || _curMM.quotaDeducted || (typeof window.hasQuotaBeenDeductedForId === 'function' && window.hasQuotaBeenDeductedForId(_midR)));
+     const _eR = Boolean(s.activeMemberMatch.eloApplied || _curMM.eloApplied || (typeof window.hasEloBeenAppliedForId === 'function' && window.hasEloBeenAppliedForId(_midR)));
+     activeMemberMatch = Object.assign({}, s.activeMemberMatch, { quotaDeducted: _qR, eloApplied: _eR });
     }
     whiteSeconds = s.whiteSeconds;
     blackSeconds = s.blackSeconds;
@@ -29541,4 +29927,319 @@ body.member-spectator-3d .stage-wrap{
  }, 500);
 })();
 </script>
+
+<!-- v184: Popup Konfirmasi Tawaran Remis (Lawan Harus Setuju / Tolak) -->
+<div class="mp-draw-offer-popup" id="mpDrawOfferPopup" hidden>
+ <span class="mp-dop-badge">🤝 TAWARAN REMIS</span>
+ <div class="mp-dop-body" id="mpDrawOfferBody">Lawan mengajukan <b>REMIS (Seri)</b>. Apakah Anda setuju?</div>
+ <div class="mp-dop-actions">
+  <button type="button" class="mp-dop-btn accept" id="mpDrawAcceptBtn">✅ Setuju Remis</button>
+  <button type="button" class="mp-dop-btn reject" id="mpDrawRejectBtn">❌ Tolak</button>
+ </div>
+</div>
+
+<script>
+// v184: Tombol Remis (Kesepakatan 2 Belah Pihak) & Remis Otomatis 50 Langkah Tanpa Makan Bidak (Variabel Client & Cloud 100% Sinkron)
+(function(){
+ 'use strict';
+ if(window.__drawAnd50MoveV184) return;
+ window.__drawAnd50MoveV184 = true;
+
+ let pendingIncomingDraw = null;
+ let drawOfferCooldownUntil = 0;
+
+ function showDrawToast(msg){
+  const notice = document.getElementById('mpResultNotice');
+  if(notice){
+   notice.textContent = msg;
+   notice.hidden = false;
+   setTimeout(() => { if(notice.textContent === msg) notice.hidden = true; }, 4500);
+  }
+  const st = document.getElementById('status');
+  if(st && !document.body.classList.contains('member-portal-active')){
+   st.textContent = msg;
+  }
+ }
+
+ function hideDrawOfferPopup(){
+  pendingIncomingDraw = null;
+  const pop = document.getElementById('mpDrawOfferPopup');
+  if(pop) pop.hidden = true;
+ }
+
+ // --- HOST: Selesaikan Pertandingan Utama sebagai REMIS ---
+ window.finishHostMainMatchAsDraw = function(reasonText){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  const reason = reasonText || '🤝 Remis Disepakati Kedua Pemain';
+  if(typeof clockActive !== 'undefined') clockActive = false;
+  if(typeof paintGameClocks === 'function') paintGameClocks();
+  const stEl = document.getElementById('status');
+  if(stEl) stEl.textContent = `🤝 REMIS! ${reason}`;
+
+  // Kirim status selesai ke Cloud SEBELUM clearFinishedMemberSchedule() mengosongkan whiteCode/blackCode!
+  if(typeof pushHostMatchToCloud === 'function'){
+   try{
+    pushHostMatchToCloud(false, {
+     status: 'finished',
+     winnerSide: 'd',
+     winnerName: 'REMIS',
+     reason
+    });
+   }catch(e){}
+  }
+
+  // broadcastMemberWinNotice sudah otomatis memanggil showHostMatchResultOverlay + hitung ELO sekali
+  if(typeof broadcastMemberWinNotice === 'function'){
+   broadcastMemberWinNotice('d', reason, 'REMIS');
+  } else if(typeof showHostMatchResultOverlay === 'function'){
+   showHostMatchResultOverlay('REMIS', '', 'd', reason);
+  }
+ };
+
+ // --- HOST: Terima Tawaran Remis Pertandingan Utama ---
+ window.handleHostMemberDrawOffer = function(data){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  if(typeof chess !== 'undefined' && chess.game_over()) return;
+  const fromCode = String((data && data.memberCode) || '').trim().toUpperCase();
+  const actW = String((typeof activeMemberMatch !== 'undefined' && activeMemberMatch && activeMemberMatch.whiteCode) || '').trim().toUpperCase();
+  const actB = String((typeof activeMemberMatch !== 'undefined' && activeMemberMatch && activeMemberMatch.blackCode) || '').trim().toUpperCase();
+  let fromSide = '';
+  if(fromCode && actW && fromCode === actW) fromSide = 'w';
+  else if(fromCode && actB && fromCode === actB) fromSide = 'b';
+  else if(data && (data.side === 'w' || data.side === 'b')) fromSide = data.side;
+  if(!fromSide) return;
+
+  const targetSide = (fromSide === 'w') ? 'b' : 'w';
+  const targetCode = (targetSide === 'w') ? actW : actB;
+  const fromName = (fromSide === 'w' ? (activeMemberMatch && activeMemberMatch.whiteName) : (activeMemberMatch && activeMemberMatch.blackName))
+   || data.memberName || (fromSide === 'w' ? 'Putih' : 'Hitam');
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'member_draw_offer_push',
+    mode: 'main',
+    fromSide,
+    targetSide,
+    fromCode,
+    targetCode,
+    fromName
+   }, true);
+  }
+ };
+
+ // --- HOST: Terima Jawaban Remis Pertandingan Utama ---
+ window.handleHostMemberDrawResp = function(data){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  if(data && data.accepted){
+   window.finishHostMainMatchAsDraw('🤝 Remis Disepakati Kedua Pemain');
+  } else if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'member_draw_declined',
+    mode: 'main',
+    targetCode: String((data && data.requesterCode) || '').trim().toUpperCase(),
+    byName: (data && data.responderName) || 'Lawan'
+   }, true);
+  }
+ };
+
+ // --- HOST: Terima Tawaran Remis Duel Member ---
+ window.handleHostDuelDrawOffer = function(data){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  if(typeof hostMemberDuels === 'undefined' || !Array.isArray(hostMemberDuels)) return;
+  const duel = hostMemberDuels.find(d => d && d.id === data.duelId && d.status === 'playing');
+  if(!duel) return;
+  const code = String(data.memberCode || '').trim().toUpperCase();
+  const wC = String(duel.whiteCode || '').trim().toUpperCase();
+  const bC = String(duel.blackCode || '').trim().toUpperCase();
+  const isW = (code === wC);
+  const isB = (code === bC);
+  if(!isW && !isB) return;
+  const targetCode = isW ? bC : wC;
+  const fromName = isW ? duel.whiteName : duel.blackName;
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'duel_draw_offer_push',
+    mode: 'duel',
+    duelId: duel.id,
+    fromCode: code,
+    targetCode,
+    fromName
+   }, true);
+  }
+ };
+
+ // --- HOST: Terima Jawaban Remis Duel Member ---
+ window.handleHostDuelDrawResp = function(data){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  if(typeof hostMemberDuels === 'undefined' || !Array.isArray(hostMemberDuels)) return;
+  const duel = hostMemberDuels.find(d => d && d.id === data.duelId && d.status === 'playing');
+  if(!duel) return;
+  if(data.accepted){
+   duel.status = 'finished';
+   duel.winnerSide = 'd';
+   duel.winnerName = 'REMIS';
+   duel.reason = 'Remis Disepakati Kedua Pemain';
+   if(typeof window.applyEloForDuelIfEnabled === 'function') window.applyEloForDuelIfEnabled(duel);
+   if(typeof window.upsertDuelMatchRecording === 'function') window.upsertDuelMatchRecording(duel);
+   if(typeof saveHostMemberDuels === 'function') saveHostMemberDuels();
+   if(typeof renderHostMemberDuelsUI === 'function') renderHostMemberDuelsUI();
+   if(typeof broadcastDuelStateToParticipants === 'function') broadcastDuelStateToParticipants(duel);
+   if(typeof window.renderHostLivePipDock === 'function') window.renderHostLivePipDock();
+  } else if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'duel_draw_declined',
+    mode: 'duel',
+    duelId: duel.id,
+    targetCode: String(data.requesterCode || '').trim().toUpperCase(),
+    byName: data.responderName || 'Lawan'
+   }, true);
+  }
+ };
+
+ // --- CLIENT MEMBER: Terima Notif Tawaran Remis dari Lawan ---
+ window.handleClientDrawOfferPush = function(data){
+  const myCode = String((typeof mpMyCode !== 'undefined' && mpMyCode) || '').trim().toUpperCase();
+  if(!myCode || !data) return;
+  if(data.mode === 'duel'){
+   if(String(data.targetCode || '').trim().toUpperCase() !== myCode) return;
+  } else {
+   const tCode = String(data.targetCode || '').trim().toUpperCase();
+   const mySide = (typeof mpMySide !== 'undefined' && mpMySide) || (typeof mpAssignedSide !== 'undefined' && mpAssignedSide) || '';
+   if(tCode && tCode !== myCode) return;
+   if(!tCode && (!mySide || data.targetSide !== mySide)) return;
+   if(String(data.fromCode || '').trim().toUpperCase() === myCode) return;
+  }
+  pendingIncomingDraw = data;
+  const pop = document.getElementById('mpDrawOfferPopup');
+  const body = document.getElementById('mpDrawOfferBody');
+  if(body){
+   body.innerHTML = `<b>${String(data.fromName || 'Lawan').replace(/</g,'&lt;')}</b> mengajukan <b>REMIS (Seri)</b>.<br>Apakah Anda setuju mengakhiri pertandingan dengan hasil Remis?`;
+  }
+  if(pop) pop.hidden = false;
+ };
+
+ window.handleClientDrawDeclined = function(data){
+  const myCode = String((typeof mpMyCode !== 'undefined' && mpMyCode) || '').trim().toUpperCase();
+  if(!myCode || !data) return;
+  if(data.targetCode && String(data.targetCode).trim().toUpperCase() !== myCode) return;
+  showDrawToast(`❌ ${data.byName || 'Lawan'} menolak tawaran Remis. Pertandingan dilanjutkan.`);
+ };
+
+ // --- CLIENT MEMBER: Tombol Remis & Tombol Setuju/Tolak ---
+ document.getElementById('mpDrawBtn')?.addEventListener('click', () => {
+  if(typeof mpAuthenticated === 'undefined' || !mpAuthenticated) return;
+  if(typeof mpResigned !== 'undefined' && mpResigned) return;
+  if(typeof chess !== 'undefined' && chess && chess.game_over()) return;
+  const myCode = String((typeof mpMyCode !== 'undefined' && mpMyCode) || '').trim().toUpperCase();
+  const myName = (typeof mpMyName !== 'undefined' && mpMyName) || 'Member';
+  let mySide = (typeof mpMySide !== 'undefined' && mpMySide) || (typeof mpAssignedSide !== 'undefined' && mpAssignedSide) || '';
+  if(typeof activeMemberMatch !== 'undefined' && activeMemberMatch && myCode){
+   if(String(activeMemberMatch.whiteCode || '').trim().toUpperCase() === myCode) mySide = 'w';
+   else if(String(activeMemberMatch.blackCode || '').trim().toUpperCase() === myCode) mySide = 'b';
+  }
+  if(!mySide) return;
+  if(Date.now() < drawOfferCooldownUntil){
+   showDrawToast('⏳ Tawaran Remis baru saja dikirim, tunggu jawaban lawan...');
+   return;
+  }
+  drawOfferCooldownUntil = Date.now() + 8000;
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'member_draw_offer',
+    side: mySide,
+    memberCode: myCode,
+    memberName: myName
+   }, true);
+  }
+  showDrawToast('🤝 Tawaran Remis dikirim ke lawan. Menunggu persetujuan...');
+ });
+
+ document.getElementById('mpDuelDrawBtn')?.addEventListener('click', () => {
+  if(typeof mpCurrentDuel === 'undefined' || !mpCurrentDuel || mpCurrentDuel.status !== 'playing') return;
+  const myCode = String((typeof mpMyCode !== 'undefined' && mpMyCode) || '').trim().toUpperCase();
+  const myName = (typeof mpMyName !== 'undefined' && mpMyName) || 'Member';
+  if(!myCode) return;
+  if(Date.now() < drawOfferCooldownUntil){
+   showDrawToast('⏳ Tawaran Remis baru saja dikirim, tunggu jawaban lawan...');
+   return;
+  }
+  drawOfferCooldownUntil = Date.now() + 8000;
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: 'duel_draw_offer',
+    duelId: mpCurrentDuel.id,
+    memberCode: myCode,
+    memberName: myName
+   }, true);
+  }
+  showDrawToast('🤝 Tawaran Remis Duel dikirim ke lawan. Menunggu persetujuan...');
+ });
+
+ document.getElementById('mpDrawAcceptBtn')?.addEventListener('click', () => {
+  if(!pendingIncomingDraw) return;
+  const d = pendingIncomingDraw;
+  hideDrawOfferPopup();
+  const myName = (typeof mpMyName !== 'undefined' && mpMyName) || 'Lawan';
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: d.mode === 'duel' ? 'duel_draw_resp' : 'member_draw_resp',
+    duelId: d.duelId || '',
+    accepted: true,
+    requesterCode: d.fromCode || '',
+    responderName: myName
+   }, true);
+  }
+ });
+
+ document.getElementById('mpDrawRejectBtn')?.addEventListener('click', () => {
+  if(!pendingIncomingDraw) return;
+  const d = pendingIncomingDraw;
+  hideDrawOfferPopup();
+  const myName = (typeof mpMyName !== 'undefined' && mpMyName) || 'Lawan';
+  if(typeof sendRemotePacket === 'function'){
+   sendRemotePacket({
+    type: d.mode === 'duel' ? 'duel_draw_resp' : 'member_draw_resp',
+    duelId: d.duelId || '',
+    accepted: false,
+    requesterCode: d.fromCode || '',
+    responderName: myName
+   }, true);
+  }
+ });
+
+ // --- HOST: Cek Otomatis 50 Langkah Tanpa Makan Bidak (100 half-moves) pada Pertandingan Utama ---
+ function checkHostMain50MoveNoCapture(){
+  if(typeof remoteRole === 'undefined' || remoteRole !== 'host') return;
+  if(typeof isMemberPortalMode !== 'undefined' && isMemberPortalMode) return;
+  if(typeof window.isMatchReplayActive !== 'undefined' && window.isMatchReplayActive) return;
+  if(typeof hostBroadcastDuelId !== 'undefined' && hostBroadcastDuelId) return;
+  if(typeof chess === 'undefined' || !chess || chess.game_over()) return;
+  const hist = chess.history({ verbose: true });
+  if(!hist || hist.length < 100) return;
+  let noCap = 0;
+  for(let i = hist.length - 1; i >= 0; i--){
+   if(hist[i] && hist[i].captured) break;
+   noCap++;
+  }
+  if(noCap >= 100 && !window._v184AutoDrawTriggeredForLen){
+   window._v184AutoDrawTriggeredForLen = hist.length;
+   window.finishHostMainMatchAsDraw('⚖️ Remis Otomatis (50 Langkah Tanpa Makan Bidak)');
+  }
+ }
+
+ if(typeof updateUI === 'function'){
+  const _origUpdateUI184 = updateUI;
+  updateUI = function(){
+   const r = _origUpdateUI184.apply(this, arguments);
+   try{
+    if(typeof chess !== 'undefined' && chess && chess.history().length < 2){
+     window._v184AutoDrawTriggeredForLen = 0;
+    }
+    checkHostMain50MoveNoCapture();
+   }catch(e){}
+   return r;
+  };
+ }
+})();
+</script>
+
 </body></html>
