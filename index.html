@@ -4929,6 +4929,366 @@ body.member-spectator-3d .host-live-pip-dock{
 .mp-dop-btn:hover{filter:brightness(1.12)}
 </style>
 
+
+<style>
+/* v185: Modal Peringkat ELO Member (Total / Harian / Bulanan) + Dekorasi Layar 3D Tanpa Menutupi Papan Catur */
+.elo-lb-modal{
+ position:fixed;
+ inset:0;
+ z-index:99995;
+ background:rgba(4,9,16,.84);
+ backdrop-filter:blur(10px);
+ -webkit-backdrop-filter:blur(10px);
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ padding:12px;
+ font-family:'DM Sans',sans-serif;
+}
+.elo-lb-modal[hidden]{display:none!important}
+.elo-lb-dialog{
+ width:min(760px,96vw);
+ max-height:90dvh;
+ display:flex;
+ flex-direction:column;
+ border-radius:20px;
+ border:2px solid #ffd166aa;
+ background:linear-gradient(160deg,#152436,#0a121c);
+ box-shadow:0 24px 65px rgba(0,0,0,.9), 0 0 34px rgba(255,209,102,.18);
+ overflow:hidden;
+}
+.elo-lb-header{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:14px 18px;
+ background:#0c1622;
+ border-bottom:1px solid #ffffff1a;
+}
+.elo-lb-header h2{
+ margin:2px 0 0;
+ font:700 20px 'Playfair Display',serif;
+ color:#ffd166;
+}
+.elo-lb-body{
+ padding:14px 16px;
+ overflow-y:auto;
+ display:flex;
+ flex-direction:column;
+ gap:11px;
+ flex:1 1 auto;
+ min-height:0;
+}
+.elo-lb-tabs{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:7px;
+ padding:4px;
+ border-radius:12px;
+ background:#081019;
+ border:1px solid #ffffff1a;
+}
+.elo-lb-tab{
+ border:1.5px solid transparent;
+ background:transparent;
+ color:#9eb0c2;
+ border-radius:9px;
+ padding:9px 8px;
+ font-size:12px;
+ font-weight:800;
+ cursor:pointer;
+ transition:.15s;
+}
+.elo-lb-tab:hover{color:#fff;background:#152536}
+.elo-lb-tab.active{
+ border-color:#ffd166;
+ background:linear-gradient(135deg,#423011,#251b0b);
+ color:#ffd166;
+ box-shadow:0 0 12px rgba(255,209,102,.25);
+}
+.elo-lb-filter-bar{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:8px;
+ flex-wrap:wrap;
+ padding:9px 12px;
+ border-radius:12px;
+ background:#0d1826;
+ border:1px solid #ffffff18;
+ font-size:11.5px;
+ color:#cbd5df;
+}
+.elo-lb-period-wrap{
+ display:flex;
+ align-items:center;
+ gap:7px;
+ flex-wrap:wrap;
+}
+.elo-lb-period-wrap input{
+ padding:5px 9px;
+ border-radius:8px;
+ border:1px solid #72fff066;
+ background:#071019;
+ color:#72fff0;
+ font-size:12px;
+ font-weight:800;
+ outline:none;
+}
+.elo-lb-decor-ctrl{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ flex-wrap:wrap;
+ padding:10px 13px;
+ border-radius:13px;
+ background:linear-gradient(135deg, rgba(44,32,12,.75), rgba(14,32,44,.85));
+ border:1.5px solid #ffd16666;
+}
+.elo-lb-decor-ctrl[hidden]{display:none!important}
+.elo-lb-decor-left{
+ display:flex;
+ align-items:center;
+ gap:9px;
+ font-size:12.5px;
+ font-weight:800;
+ color:#ffe8a3;
+ cursor:pointer;
+}
+.elo-lb-decor-left input{width:17px;height:17px;accent-color:#ffd166;cursor:pointer}
+.elo-lb-decor-opts{
+ display:flex;
+ align-items:center;
+ gap:6px;
+ flex-wrap:wrap;
+}
+.elo-lb-decor-opts select{
+ padding:5px 8px;
+ border-radius:8px;
+ border:1px solid #ffd16666;
+ background:#09131e;
+ color:#ffd166;
+ font-size:11px;
+ font-weight:800;
+ outline:none;
+}
+.elo-lb-list{
+ display:flex;
+ flex-direction:column;
+ gap:7px;
+ overflow-y:auto;
+ padding-right:2px;
+}
+.elo-lb-row{
+ display:grid;
+ grid-template-columns:42px 1fr auto;
+ align-items:center;
+ gap:10px;
+ padding:10px 12px;
+ border-radius:12px;
+ background:#0a131f;
+ border:1.5px solid #ffffff16;
+ transition:border-color .15s;
+}
+.elo-lb-row.rank-1{
+ background:linear-gradient(135deg, rgba(84,60,12,.55), rgba(16,26,38,.92));
+ border-color:#ffd166aa;
+ box-shadow:0 0 16px rgba(255,209,102,.18);
+}
+.elo-lb-row.rank-2{
+ background:linear-gradient(135deg, rgba(56,68,84,.5), rgba(14,22,34,.92));
+ border-color:#cbd5e188;
+}
+.elo-lb-row.rank-3{
+ background:linear-gradient(135deg, rgba(78,44,22,.5), rgba(14,22,34,.92));
+ border-color:#d9770688;
+}
+.elo-lb-rank-badge{
+ width:38px;height:38px;
+ border-radius:11px;
+ background:#152436;
+ border:1px solid #ffffff1e;
+ display:grid;place-items:center;
+ font-size:14px;font-weight:900;color:#cbd5df;
+}
+.elo-lb-row.rank-1 .elo-lb-rank-badge{background:linear-gradient(135deg,#fde047,#ca8a04);color:#1a1202;font-size:20px;border:0}
+.elo-lb-row.rank-2 .elo-lb-rank-badge{background:linear-gradient(135deg,#e2e8f0,#94a3b8);color:#0f172a;font-size:19px;border:0}
+.elo-lb-row.rank-3 .elo-lb-rank-badge{background:linear-gradient(135deg,#fdba74,#b45309);color:#1f0f02;font-size:19px;border:0}
+.elo-lb-info{min-width:0;display:flex;flex-direction:column;gap:2px}
+.elo-lb-name{font-size:14px;font-weight:900;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.elo-lb-sub{font-size:11px;color:#94a3b8;font-weight:700}
+.elo-lb-score-col{display:flex;flex-direction:column;align-items:flex-end;gap:3px;text-align:right}
+.elo-lb-main-elo{
+ padding:4px 10px;
+ border-radius:999px;
+ background:linear-gradient(135deg,#3d2d0f,#231a08);
+ border:1px solid #ffd166aa;
+ color:#ffd166;
+ font-size:13.5px;
+ font-weight:900;
+ font-variant-numeric:tabular-nums;
+ white-space:nowrap;
+}
+.elo-lb-delta{
+ font-size:11px;font-weight:900;
+ padding:2px 7px;border-radius:999px;
+ font-variant-numeric:tabular-nums;
+}
+.elo-lb-delta.pos{background:rgba(34,197,94,.18);color:#4ade80;border:1px solid #22c55e66}
+.elo-lb-delta.neg{background:rgba(239,68,68,.18);color:#f87171;border:1px solid #ef444466}
+.elo-lb-delta.neu{background:rgba(148,163,184,.16);color:#cbd5e1;border:1px solid #94a3b844}
+
+/* Tombol Menu Peringkat ELO di Portal Member Dashboard */
+.mp-menu-btn.elo-rank-btn{
+ background:linear-gradient(135deg, rgba(78,56,12,.9), rgba(24,22,16,.95))!important;
+ border:1.5px solid rgba(255,209,102,.8)!important;
+}
+
+/* =========================================================================
+   DEKORASI / HIASAN PERINGKAT ELO DI LAYAR 3D (TEPI KIRI - TIDAK MENUTUPI PAPAN CATUR!)
+   ========================================================================= */
+body.member-portal-active .host-3d-elo-decor{display:none!important}
+.host-3d-elo-decor{
+ position:absolute;
+ z-index:15;
+ left:10px;
+ top:12px;
+ width:188px;
+ max-height:min(340px, 50vh);
+ display:flex;
+ flex-direction:column;
+ border-radius:14px;
+ background:linear-gradient(160deg, rgba(12,21,34,.82), rgba(7,13,22,.88));
+ border:1.5px solid rgba(255,209,102,.62);
+ box-shadow:0 12px 32px rgba(0,0,0,.62), 0 0 20px rgba(255,209,102,.16), inset 0 1px 0 rgba(255,255,255,.12);
+ backdrop-filter:blur(10px);
+ -webkit-backdrop-filter:blur(10px);
+ overflow:hidden;
+ font-family:'DM Sans',sans-serif;
+ user-select:none;
+ transition:opacity .18s ease;
+}
+.host-3d-elo-decor[hidden]{display:none!important}
+.host-3d-elo-decor.pos-bl{top:auto;bottom:14px;left:10px}
+.host-3d-elo-decor.pos-ml{top:50%;transform:translateY(-50%);left:10px}
+.host-3d-elo-decor.pos-tl{top:12px;left:10px}
+.host-3d-elo-decor.is-collapsed .h3d-elo-list,
+.host-3d-elo-decor.is-collapsed .h3d-elo-tabs{display:none!important}
+.host-3d-elo-decor.is-collapsed{width:auto;min-width:155px;max-height:none}
+
+.h3d-elo-head{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:4px;
+ padding:6px 8px;
+ background:linear-gradient(90deg, rgba(66,46,12,.88), rgba(14,26,40,.9));
+ border-bottom:1px solid rgba(255,209,102,.32);
+ cursor:move;
+}
+.h3d-elo-title{
+ font-size:10px;
+ font-weight:900;
+ letter-spacing:.06em;
+ color:#ffd166;
+ text-transform:uppercase;
+ white-space:nowrap;
+ overflow:hidden;
+ text-overflow:ellipsis;
+}
+.h3d-elo-head-btns{
+ display:flex;
+ align-items:center;
+ gap:3px;
+ flex-shrink:0;
+}
+.h3d-elo-ibtn{
+ width:19px;height:19px;
+ border-radius:6px;
+ border:1px solid rgba(255,209,102,.42);
+ background:rgba(10,18,28,.8);
+ color:#ffd166;
+ font-size:10px;font-weight:900;
+ display:grid;place-items:center;
+ cursor:pointer;padding:0;
+}
+.h3d-elo-ibtn:hover{background:#473414;color:#fff}
+.h3d-elo-tabs{
+ display:grid;
+ grid-template-columns:repeat(3,1fr);
+ gap:3px;
+ padding:4px 5px;
+ background:rgba(6,12,20,.72);
+ border-bottom:1px solid rgba(255,255,255,.08);
+}
+.h3d-elo-tbtn{
+ border:1px solid transparent;
+ background:transparent;
+ color:#94a3b8;
+ border-radius:6px;
+ padding:3px 2px;
+ font-size:9px;
+ font-weight:800;
+ cursor:pointer;
+}
+.h3d-elo-tbtn.active{
+ border-color:#ffd16688;
+ background:rgba(255,209,102,.16);
+ color:#ffd166;
+}
+.h3d-elo-list{
+ display:flex;
+ flex-direction:column;
+ gap:3px;
+ padding:5px 6px 6px;
+ overflow-y:auto;
+ scrollbar-width:thin;
+}
+.h3d-elo-item{
+ display:grid;
+ grid-template-columns:20px 1fr auto;
+ align-items:center;
+ gap:5px;
+ padding:4px 5px;
+ border-radius:8px;
+ background:rgba(255,255,255,.04);
+ border:1px solid rgba(255,255,255,.07);
+ font-size:10.5px;
+}
+.h3d-elo-item.r1{background:rgba(255,209,102,.14);border-color:rgba(255,209,102,.45)}
+.h3d-elo-item.r2{background:rgba(226,232,240,.09);border-color:rgba(226,232,240,.28)}
+.h3d-elo-item.r3{background:rgba(251,146,60,.1);border-color:rgba(251,146,60,.32)}
+.h3d-elo-rk{text-align:center;font-weight:900;font-size:11px;color:#ffd166}
+.h3d-elo-nm{
+ font-weight:800;color:#f1f5f9;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ font-size:10.5px;
+}
+.h3d-elo-val{
+ font-family:monospace;
+ font-weight:900;
+ font-size:10.5px;
+ color:#72fff0;
+ white-space:nowrap;
+}
+.h3d-elo-val.pos{color:#4ade80}
+.h3d-elo-val.neg{color:#f87171}
+
+/* Di HP (<=720px), dekorasi Peringkat ELO ditaruh RAPI DI BAWAH papan 3D (order: 9) agar 0% menutupi papan! */
+@media(max-width:720px){
+ .host-3d-elo-decor{
+  position:relative!important;
+  top:auto!important;bottom:auto!important;left:auto!important;right:auto!important;
+  transform:none!important;
+  width:100%!important;
+  max-height:190px!important;
+  order:9!important;
+ }
+}
+</style>
+
 </head>
 <body>
 <script>
@@ -5100,7 +5460,7 @@ body.member-spectator-3d .host-live-pip-dock{
    <div class="action-row" style="margin-top:8px"><button class="btn alt" id="resetPieceColors" type="button">Kembalikan warna awal</button></div>
   </div>
   <div class="section-title">Pertandingan</div><div class="card"><div class="turn"><i class="dot" id="turnDot"></i><div><strong id="turnText">Giliran Putih</strong><small id="turnSub">Pilih bidak untuk memulai</small></div></div></div>
-  <div class="action-row"><button class="btn" id="newGame">＋ Game baru</button><button class="btn alt" id="undiBtn" type="button" style="border-color:#72fff088;color:#72fff0">🎲 Undi Warna</button></div><button class="btn alt" id="start960HostBtn" type="button" style="margin-top:8px;border-color:#38bdf8aa;background:linear-gradient(135deg,#0c4a6e,#172538);color:#7dd3fc">🎲 Pertandingan 960 (Acak Perwira)</button><button class="btn alt" id="tournamentBtn" type="button" style="margin-top:8px;border-color:#ffd166aa;background:linear-gradient(135deg,#3b2d15,#1e2938);color:#ffd166">🏆 Turnamen (Gugur &amp; Swiss)</button><button class="btn alt" id="memberMenuBtn" type="button" style="margin-top:8px;border-color:#82c6a0aa;background:linear-gradient(135deg,#12382b,#192536);color:#98f5c2">🎟️ Member &amp; Jatah Main</button><button class="btn alt" id="memberDuelsMenuBtn" type="button" style="margin-top:8px;border-color:#f87171aa;background:linear-gradient(135deg,#4c1622,#1a2233);color:#fecaca">⚔️ Pertandingan Member <span id="hostLiveDuelsBadge" style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:#dc2626;color:#fff;font-size:10px;font-weight:900">0</span></button><button class="btn alt" id="matchArchiveMenuBtn" type="button" style="margin-top:8px;border-color:#ffd166aa;background:linear-gradient(135deg,#332710,#1a2434);color:#ffe49e">📼 Rekaman &amp; Koreksi <span id="matchArchiveCountBadge" style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:#b45309;color:#fff;font-size:10px;font-weight:900">0</span></button><button class="btn alt" id="remoteMenuBtn" type="button" style="margin-top:8px;border-color:#72fff0aa;background:linear-gradient(135deg,#10333c,#192536);color:#72fff0">📱 Remot HP ↔ PC (Kode Room)</button><button class="btn alt" id="openLiveAnalysisTabBtn" type="button" style="margin-top:8px;border-color:#5ce1e6aa;background:linear-gradient(135deg,#122c3e,#1d1936);color:#72fff0">📊 Buka Tab Analisis Live (3D + Panah AI)</button><div class="action-row history-controls-sidebar"><button class="btn alt" id="undo">↶ Undo</button><button class="btn alt" id="redo">↷ Redo</button></div>
+  <div class="action-row"><button class="btn" id="newGame">＋ Game baru</button><button class="btn alt" id="undiBtn" type="button" style="border-color:#72fff088;color:#72fff0">🎲 Undi Warna</button></div><button class="btn alt" id="start960HostBtn" type="button" style="margin-top:8px;border-color:#38bdf8aa;background:linear-gradient(135deg,#0c4a6e,#172538);color:#7dd3fc">🎲 Pertandingan 960 (Acak Perwira)</button><button class="btn alt" id="tournamentBtn" type="button" style="margin-top:8px;border-color:#ffd166aa;background:linear-gradient(135deg,#3b2d15,#1e2938);color:#ffd166">🏆 Turnamen (Gugur &amp; Swiss)</button><button class="btn alt" id="memberMenuBtn" type="button" style="margin-top:8px;border-color:#82c6a0aa;background:linear-gradient(135deg,#12382b,#192536);color:#98f5c2">🎟️ Member &amp; Jatah Main</button><button class="btn alt" id="eloLeaderboardMenuBtn" type="button" style="margin-top:8px;border-color:#ffd166cc;background:linear-gradient(135deg,#47330e,#1b2434);color:#ffe49e">🏆 Peringkat ELO Member</button><button class="btn alt" id="memberDuelsMenuBtn" type="button" style="margin-top:8px;border-color:#f87171aa;background:linear-gradient(135deg,#4c1622,#1a2233);color:#fecaca">⚔️ Pertandingan Member <span id="hostLiveDuelsBadge" style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:#dc2626;color:#fff;font-size:10px;font-weight:900">0</span></button><button class="btn alt" id="matchArchiveMenuBtn" type="button" style="margin-top:8px;border-color:#ffd166aa;background:linear-gradient(135deg,#332710,#1a2434);color:#ffe49e">📼 Rekaman &amp; Koreksi <span id="matchArchiveCountBadge" style="display:inline-block;margin-left:5px;padding:1px 7px;border-radius:999px;background:#b45309;color:#fff;font-size:10px;font-weight:900">0</span></button><button class="btn alt" id="remoteMenuBtn" type="button" style="margin-top:8px;border-color:#72fff0aa;background:linear-gradient(135deg,#10333c,#192536);color:#72fff0">📱 Remot HP ↔ PC (Kode Room)</button><button class="btn alt" id="openLiveAnalysisTabBtn" type="button" style="margin-top:8px;border-color:#5ce1e6aa;background:linear-gradient(135deg,#122c3e,#1d1936);color:#72fff0">📊 Buka Tab Analisis Live (3D + Panah AI)</button><div class="action-row history-controls-sidebar"><button class="btn alt" id="undo">↶ Undo</button><button class="btn alt" id="redo">↷ Redo</button></div>
   <div class="section-title">Mode permainan</div><div class="card mode-options"><label><input type="checkbox" id="vsAI"> VS AI (Lokal)</label><label class="subcheck"><input type="checkbox" id="aiBlack" checked> AI Hitam</label><label class="subcheck"><input type="checkbox" id="aiWhite"> AI Putih</label><label><input type="checkbox" id="vsUser" checked> User vs User</label><label style="color:#ffd166;font-weight:800"><input type="checkbox" id="vsMember"> 🏆 Member vs Member</label><label style="margin-top:4px;padding-top:7px;border-top:1px solid #ffffff1a;color:#72fff0;font-weight:700"><input type="checkbox" id="showMoveBadge" checked> 🏅 Logo Langkah (Chess.com)</label><label class="elo-toggle-wrap" style="color:#ffd166;font-weight:800" title="Centang untuk mengaktifkan perhitungan ELO di semua laga Member &amp; Turnamen. Hapus centang untuk mode tes tanpa mengubah ELO."><span style="display:flex;align-items:center;gap:9px"><input type="checkbox" id="eloEnabledCheckbox"> ⭐ Sistem ELO Member</span><span class="elo-status-pill" id="eloToggleStatusPill">OFF · TES</span></label><div class="ai-strength"><label class="note" for="aiElo">Kekuatan AI (perkiraan ELO): <strong id="aiEloValue">1800</strong></label><input class="elo-slider" type="range" id="aiElo" min="1000" max="3500" step="10" value="1800" aria-label="Kekuatan AI dari ELO 1000 sampai 3500"><div class="elo-scale"><span>1000</span><span>2000</span><span>3000</span><span>3500</span></div><small class="note">Geser untuk mengatur kekuatan lawan. Nilai lebih tinggi membuat pencarian lebih dalam dan pilihan langkah lebih kuat. ELO di sini adalah tingkat kesulitan perkiraan, bukan rating resmi.</small></div><small class="note" id="aiStatus">AI lokal siap digunakan; tidak memerlukan unduhan mesin Stockfish.</small></div>
   <div class="section-title">Judul &amp; Teks Berjalan (LED)</div><div class="card"><label class="note" for="brandEyebrowInput">Judul Atas (Baris 1)</label><input class="field" type="text" id="brandEyebrowInput" value="GEMINI CHESS ARENA" placeholder="Ketik judul atas..."><label class="note" for="brandTitleInput">Nama Studio / Subjudul (Baris 2)</label><input class="field" type="text" id="brandTitleInput" value="Chess Studio" placeholder="Ketik nama studio..."><label class="note" for="ledMainInput">Teks Kotak Berjalan (Mode Main · Tanpa Batas Kata)</label><textarea class="field" id="ledMainInput" rows="2" style="resize:vertical;line-height:1.45" placeholder="Ketik teks berjalan sepanjang apapun...">♟ PERMAINAN HIBURAN CATUR ♛ PERMAINAN HIBURAN CATUR ♟</textarea><label class="note" for="ledPuzzleInput">Teks Kotak Berjalan (Mode Puzzle · Tanpa Batas Kata)</label><textarea class="field" id="ledPuzzleInput" rows="2" style="resize:vertical;line-height:1.45" placeholder="Ketik teks berjalan mode puzzle...">♟ PROBLEM 3 LANGKAH MATI ♛ PROBLEM 3 LANGKAH MATI ♟</textarea><button class="btn alt" id="resetTitleLedBtn" type="button">↺ Kembalikan Judul &amp; Teks Awal</button><small class="note">Ketikan langsung tampil di judul atas papan dan kotak LED berjalan, serta tersimpan otomatis.</small></div>
   <div class="section-title">Nama Pemain Pertandingan</div><div class="card"><label class="note" for="matchWhiteNameInput">Nama Pemain Putih (♙)</label><input class="field" type="text" id="matchWhiteNameInput" value="Member Putih" placeholder="Ketik nama pemain Putih..."><label class="note" for="matchBlackNameInput">Nama Pemain Hitam (♟)</label><input class="field" type="text" id="matchBlackNameInput" value="Member Hitam" placeholder="Ketik nama pemain Hitam..."><small class="note">Khusus untuk nama pemain di kartu pertandingan (terpisah dari kolom iklan/pengumuman di atas papan).</small></div>
@@ -5253,7 +5613,23 @@ body.member-spectator-3d .host-live-pip-dock{
   <small class="note" id="authChangeStatus" style="display:block;margin-top:7px">User &amp; password tersimpan aman di perangkat ini dan tertutup saat diketik agar aman waktu live.</small>
  </div>
 </aside>
-<section class="stage-wrap"><div id="stage"></div><div class="host-live-pip-dock" id="hostLivePipDock" hidden></div><div class="piece-drawer" id="pieceDrawer"><div class="drawer-head"><span>LACI BIDAK · PILIH BIDAK LALU KLIK PETAK</span><span id="drawerSelection">Belum dipilih</span></div><div class="drawer-rows"><div class="drawer-row"><span class="drawer-label">PUTIH</span><button class="drawer-piece" data-piece="wK">♔</button><button class="drawer-piece" data-piece="wQ">♕</button><button class="drawer-piece" data-piece="wR">♖</button><button class="drawer-piece" data-piece="wB">♗</button><button class="drawer-piece" data-piece="wN">♘</button><button class="drawer-piece" data-piece="wP">♙</button></div><div class="drawer-row"><span class="drawer-label">HITAM</span><button class="drawer-piece black-piece" data-piece="bK">♚</button><button class="drawer-piece black-piece" data-piece="bQ">♛</button><button class="drawer-piece black-piece" data-piece="bR">♜</button><button class="drawer-piece black-piece" data-piece="bB">♝</button><button class="drawer-piece black-piece" data-piece="bN">♞</button><button class="drawer-piece black-piece" data-piece="bP">♟︎</button><div class="drawer-actions"><button class="btn alt" id="deleteSinglePieceBtn" type="button" style="border-color:#e36b6566;color:#ffaaa5">🗑️ Hapus Bidak</button><button class="btn alt" id="clearDraft" type="button">Kosongkan</button></div></div></div></div>
+<section class="stage-wrap"><div id="stage"></div><div class="host-live-pip-dock" id="hostLivePipDock" hidden></div>
+<div class="host-3d-elo-decor pos-tl" id="host3DEloDecor" hidden>
+ <div class="h3d-elo-head" id="host3DEloDecorDragHead" title="Tahan & geser posisi hiasan Peringkat ELO">
+  <span class="h3d-elo-title" id="host3DEloDecorTitle">🏆 TOP ELO</span>
+  <div class="h3d-elo-head-btns">
+   <button type="button" class="h3d-elo-ibtn" id="h3dEloExpandModalBtn" title="Buka Peringkat Lengkap">⤢</button>
+   <button type="button" class="h3d-elo-ibtn" id="h3dEloCollapseBtn" title="Lipat / Buka">−</button>
+   <button type="button" class="h3d-elo-ibtn" id="h3dEloHideBtn" title="Sembunyikan dari Layar 3D">✕</button>
+  </div>
+ </div>
+ <div class="h3d-elo-tabs">
+  <button type="button" class="h3d-elo-tbtn active" data-d3period="all">Total</button>
+  <button type="button" class="h3d-elo-tbtn" data-d3period="daily">Harian</button>
+  <button type="button" class="h3d-elo-tbtn" data-d3period="monthly">Bulanan</button>
+ </div>
+ <div class="h3d-elo-list" id="host3DEloDecorList"></div>
+</div><div class="piece-drawer" id="pieceDrawer"><div class="drawer-head"><span>LACI BIDAK · PILIH BIDAK LALU KLIK PETAK</span><span id="drawerSelection">Belum dipilih</span></div><div class="drawer-rows"><div class="drawer-row"><span class="drawer-label">PUTIH</span><button class="drawer-piece" data-piece="wK">♔</button><button class="drawer-piece" data-piece="wQ">♕</button><button class="drawer-piece" data-piece="wR">♖</button><button class="drawer-piece" data-piece="wB">♗</button><button class="drawer-piece" data-piece="wN">♘</button><button class="drawer-piece" data-piece="wP">♙</button></div><div class="drawer-row"><span class="drawer-label">HITAM</span><button class="drawer-piece black-piece" data-piece="bK">♚</button><button class="drawer-piece black-piece" data-piece="bQ">♛</button><button class="drawer-piece black-piece" data-piece="bR">♜</button><button class="drawer-piece black-piece" data-piece="bB">♝</button><button class="drawer-piece black-piece" data-piece="bN">♞</button><button class="drawer-piece black-piece" data-piece="bP">♟︎</button><div class="drawer-actions"><button class="btn alt" id="deleteSinglePieceBtn" type="button" style="border-color:#e36b6566;color:#ffaaa5">🗑️ Hapus Bidak</button><button class="btn alt" id="clearDraft" type="button">Kosongkan</button></div></div></div></div>
 <button type="button" class="clean-screen-exit-btn" id="exitCleanScreenBtn" hidden>⚙️ Tampilkan Menu Samping</button>
 
 <div class="remote-modal" id="remoteModal" hidden>
@@ -6295,6 +6671,17 @@ body.member-spectator-3d .host-live-pip-dock{
      <div>
       <div class="mp-mb-title">Chat Sesama Member <span class="mp-chat-unread-badge" id="mpDashChatBadge" hidden>0</span></div>
       <div class="mp-mb-sub">Obrolan grup &amp; pesan pribadi antar member</div>
+     </div>
+    </div>
+    <span class="mp-mb-arrow">➔</span>
+   </button>
+
+   <button type="button" class="mp-menu-btn elo-rank-btn" id="mpDashEloRankBtn">
+    <div class="mp-mb-left">
+     <span class="mp-mb-ico">🏆</span>
+     <div>
+      <div class="mp-mb-title">Peringkat ELO Member</div>
+      <div class="mp-mb-sub">Cek klasemen ELO tertinggi ke terbawah (Total · Harian · Bulanan)</div>
      </div>
     </div>
     <span class="mp-mb-arrow">➔</span>
@@ -23840,6 +24227,10 @@ function applyEloResultBetweenMembers(mWhite, mBlack, winnerSide){
  mBlack.elo = Math.max(100, oldB + dB);
  mWhite.eloGames = (Number(mWhite.eloGames) || 0) + 1;
  mBlack.eloGames = (Number(mBlack.eloGames) || 0) + 1;
+ if(typeof window.recordMemberEloPeriodStatsV185 === 'function'){
+  window.recordMemberEloPeriodStatsV185(mWhite, mWhite.elo - oldW, winnerSide === 'w' ? 'w' : (winnerSide === 'b' ? 'l' : 'd'), mWhite.elo);
+  window.recordMemberEloPeriodStatsV185(mBlack, mBlack.elo - oldB, winnerSide === 'b' ? 'w' : (winnerSide === 'w' ? 'l' : 'd'), mBlack.elo);
+ }
 
  if(winnerSide === 'w'){
   mWhite.wins = (Number(mWhite.wins) || 0) + 1;
@@ -27947,6 +28338,10 @@ body.member-spectator-3d .stage-wrap{
    mB.elo = Math.max(100, oldB + dB);
    mW.eloGames = (Number(mW.eloGames) || 0) + 1;
    mB.eloGames = (Number(mB.eloGames) || 0) + 1;
+   if(typeof window.recordMemberEloPeriodStatsV185 === 'function'){
+    window.recordMemberEloPeriodStatsV185(mW, mW.elo - oldW, ws === 'w' ? 'w' : (ws === 'b' ? 'l' : 'd'), mW.elo);
+    window.recordMemberEloPeriodStatsV185(mB, mB.elo - oldB, ws === 'b' ? 'w' : (ws === 'w' ? 'l' : 'd'), mB.elo);
+   }
    if(ws === 'w'){ mW.wins = (Number(mW.wins)||0)+1; mB.losses = (Number(mB.losses)||0)+1; }
    else if(ws === 'b'){ mB.wins = (Number(mB.wins)||0)+1; mW.losses = (Number(mW.losses)||0)+1; }
    else { mW.draws = (Number(mW.draws)||0)+1; mB.draws = (Number(mB.draws)||0)+1; }
@@ -28248,6 +28643,10 @@ body.member-spectator-3d .stage-wrap{
       mB.elo = Math.max(100, oldB + dB);
       mW.eloGames = (Number(mW.eloGames) || 0) + 1;
       mB.eloGames = (Number(mB.eloGames) || 0) + 1;
+      if(typeof window.recordMemberEloPeriodStatsV185 === 'function'){
+       window.recordMemberEloPeriodStatsV185(mW, mW.elo - oldW, ws === 'w' ? 'w' : (ws === 'b' ? 'l' : 'd'), mW.elo);
+       window.recordMemberEloPeriodStatsV185(mB, mB.elo - oldB, ws === 'b' ? 'w' : (ws === 'w' ? 'l' : 'd'), mB.elo);
+      }
       if(ws === 'w'){ mW.wins = (Number(mW.wins)||0)+1; mB.losses = (Number(mB.losses)||0)+1; }
       else if(ws === 'b'){ mB.wins = (Number(mB.wins)||0)+1; mW.losses = (Number(mW.losses)||0)+1; }
       else { mW.draws = (Number(mW.draws)||0)+1; mB.draws = (Number(mB.draws)||0)+1; }
@@ -28485,7 +28884,7 @@ body.member-spectator-3d .stage-wrap{
  if(window.__fullCloudFirstV172) return;
  window.__fullCloudFirstV172 = true;
 
- const APP_BUILD_VERSION = 184;
+ const APP_BUILD_VERSION = 185;
  window.APP_BUILD_VERSION = APP_BUILD_VERSION;
 
  const DEFAULT_FB_URL = 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
@@ -30239,6 +30638,520 @@ body.member-spectator-3d .stage-wrap{
    return r;
   };
  }
+})();
+</script>
+
+
+<!-- v185: MODAL PERINGKAT ELO MEMBER (TERTINGGI KE TERBAWAH · TOTAL / HARIAN / BULANAN) -->
+<div class="elo-lb-modal" id="eloLeaderboardModal" hidden>
+ <div class="elo-lb-dialog">
+  <div class="elo-lb-header">
+   <div>
+    <div class="eyebrow">KLASEMEN RATING MEMBER</div>
+    <h2>🏆 Peringkat ELO Member</h2>
+   </div>
+   <div style="display:flex;align-items:center;gap:6px">
+    <button type="button" class="btn alt tourney-top-btn" id="eloLbRefreshBtn" title="Segarkan data peringkat">🔄 Segarkan</button>
+    <button type="button" class="btn alt tourney-top-btn" id="closeEloLeaderboardBtn" style="border-color:#ff6b6b88;color:#ffaaa5">✕ Tutup</button>
+   </div>
+  </div>
+  <div class="elo-lb-body">
+   <div class="elo-lb-tabs" id="eloLbTabs">
+    <button type="button" class="elo-lb-tab active" data-lbperiod="all">👑 Total ELO</button>
+    <button type="button" class="elo-lb-tab" data-lbperiod="daily">📅 Harian</button>
+    <button type="button" class="elo-lb-tab" data-lbperiod="monthly">🗓️ Bulanan</button>
+   </div>
+
+   <div class="elo-lb-filter-bar">
+    <div class="elo-lb-period-wrap" id="eloLbPeriodPickerWrap">
+     <span id="eloLbPeriodDesc" style="font-weight:800;color:#ffe49e">Diurutkan dari ELO Tertinggi hingga Terbawah</span>
+     <input type="date" id="eloLbDateInput" hidden>
+     <input type="month" id="eloLbMonthInput" hidden>
+    </div>
+    <span id="eloLbCountBadge" style="font-weight:800;color:#72fff0">0 Member</span>
+   </div>
+
+   <!-- Kontrol Hiasan / Dekorasi Layar 3D (Khusus Host PC, tidak menutupi papan catur) -->
+   <div class="elo-lb-decor-ctrl" id="eloLbDecorControlBox">
+    <label class="elo-lb-decor-left">
+     <input type="checkbox" id="eloLbShowOn3DCheckbox">
+     <span>✨ Tampilkan di Layar 3D (Hiasan / Dekor Tepi Layar)</span>
+    </label>
+    <div class="elo-lb-decor-opts">
+     <select id="eloLb3DPosSelect" title="Posisi hiasan di tepi layar 3D agar tidak menutupi papan">
+      <option value="tl">↖ Kiri Atas</option>
+      <option value="ml">⬅ Kiri Tengah</option>
+      <option value="bl">↙ Kiri Bawah</option>
+     </select>
+     <select id="eloLb3DLimitSelect" title="Jumlah peringkat yang tampil di dekorasi 3D">
+      <option value="5">Top 5</option>
+      <option value="8" selected>Top 8</option>
+      <option value="12">Top 12</option>
+      <option value="99">Semua</option>
+     </select>
+    </div>
+   </div>
+
+   <div class="elo-lb-list" id="eloLbListWrap"></div>
+  </div>
+ </div>
+</div>
+
+<script>
+// v185: Peringkat ELO Member (Total / Harian / Bulanan) + Dekorasi Layar 3D Tanpa Menutupi Papan Catur
+(function(){
+ 'use strict';
+ if(window.__eloLeaderboardV185) return;
+ window.__eloLeaderboardV185 = true;
+
+ const DECOR_CFG_KEY = 'chessStudioElo3DDecorCfgV185';
+
+ function pad2(n){ return String(n).padStart(2, '0'); }
+ function getTodayDateKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+ }
+ function getThisMonthKey(){
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+ }
+ function escHtml(s){
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ }
+
+ // Catat riwayat ELO Harian & Bulanan di objek member (otomatis tersimpan ke localStorage & Cloud Vault)
+ window.recordMemberEloPeriodStatsV185 = function(memberObj, delta, outcome, newElo){
+  if(!memberObj || typeof memberObj !== 'object') return;
+  const dKey = getTodayDateKey();
+  const mKey = getThisMonthKey();
+  const dVal = Number(delta) || 0;
+
+  if(!memberObj.eloDaily || typeof memberObj.eloDaily !== 'object') memberObj.eloDaily = {};
+  if(!memberObj.eloDaily[dKey]) memberObj.eloDaily[dKey] = { delta: 0, games: 0, wins: 0, losses: 0, draws: 0, lastElo: newElo };
+  const ds = memberObj.eloDaily[dKey];
+  ds.delta = (Number(ds.delta) || 0) + dVal;
+  ds.games = (Number(ds.games) || 0) + 1;
+  if(outcome === 'w') ds.wins = (Number(ds.wins) || 0) + 1;
+  else if(outcome === 'l') ds.losses = (Number(ds.losses) || 0) + 1;
+  else ds.draws = (Number(ds.draws) || 0) + 1;
+  ds.lastElo = Math.round(Number(newElo) || 1000);
+  // Batasi maksimal 45 hari terakhir agar ukuran Cloud Vault tetap ringan
+  const dKeys = Object.keys(memberObj.eloDaily).sort();
+  if(dKeys.length > 45){
+   dKeys.slice(0, dKeys.length - 45).forEach(k => delete memberObj.eloDaily[k]);
+  }
+
+  if(!memberObj.eloMonthly || typeof memberObj.eloMonthly !== 'object') memberObj.eloMonthly = {};
+  if(!memberObj.eloMonthly[mKey]) memberObj.eloMonthly[mKey] = { delta: 0, games: 0, wins: 0, losses: 0, draws: 0, lastElo: newElo };
+  const ms = memberObj.eloMonthly[mKey];
+  ms.delta = (Number(ms.delta) || 0) + dVal;
+  ms.games = (Number(ms.games) || 0) + 1;
+  if(outcome === 'w') ms.wins = (Number(ms.wins) || 0) + 1;
+  else if(outcome === 'l') ms.losses = (Number(ms.losses) || 0) + 1;
+  else ms.draws = (Number(ms.draws) || 0) + 1;
+  ms.lastElo = Math.round(Number(newElo) || 1000);
+  const mKeys = Object.keys(memberObj.eloMonthly).sort();
+  if(mKeys.length > 18){
+   mKeys.slice(0, mKeys.length - 18).forEach(k => delete memberObj.eloMonthly[k]);
+  }
+ };
+
+ function loadDecorCfg(){
+  const def = { enabled: false, period: 'all', pos: 'tl', limit: 8, collapsed: false, customLeft: null, customTop: null };
+  try{
+   const raw = localStorage.getItem(DECOR_CFG_KEY);
+   if(!raw) return def;
+   return Object.assign(def, JSON.parse(raw));
+  }catch(e){ return def; }
+ }
+ function saveDecorCfg(cfg){
+  try{ localStorage.setItem(DECOR_CFG_KEY, JSON.stringify(cfg)); }catch(e){}
+ }
+
+ let decorCfg = loadDecorCfg();
+ let modalPeriod = 'all';
+ let modalDateKey = getTodayDateKey();
+ let modalMonthKey = getThisMonthKey();
+ let cachedCloudMembers = null;
+
+ function isMemberPortalNow(){
+  return (typeof isMemberPortalMode !== 'undefined' && Boolean(isMemberPortalMode));
+ }
+
+ async function fetchMembersForLeaderboard(forceCloud){
+  if(!isMemberPortalNow() && typeof memberList !== 'undefined' && Array.isArray(memberList)){
+   return memberList.slice();
+  }
+  if(!forceCloud && Array.isArray(cachedCloudMembers) && cachedCloudMembers.length){
+   return cachedCloudMembers.slice();
+  }
+  try{
+   const fb = (typeof getSavedFirebaseCloudUrl === 'function' && getSavedFirebaseCloudUrl())
+    || 'https://catur-live-arena-default-rtdb.asia-southeast1.firebasedatabase.app';
+   const rc = String((typeof currentRoomCode !== 'undefined' && currentRoomCode)
+    || (typeof FIXED_MEMBER_ROOM_CODE !== 'undefined' && FIXED_MEMBER_ROOM_CODE)
+    || 'KOKOARENA').replace(/[^A-Za-z0-9_-]/g, '');
+   const res = await fetch(`${String(fb).replace(/\/+$/, '')}/chessstudio_vault_${rc}.json`, { cache: 'no-store' });
+   if(res.ok){
+    const vault = await res.json();
+    if(vault && Array.isArray(vault.memberList)){
+     cachedCloudMembers = vault.memberList;
+     return vault.memberList.slice();
+    }
+   }
+  }catch(e){}
+  if(typeof memberList !== 'undefined' && Array.isArray(memberList) && memberList.length) return memberList.slice();
+  return [];
+ }
+
+ function buildRankedList(members, period, dateKey, monthKey){
+  const list = (Array.isArray(members) ? members : []).map(m => {
+   const elo = (typeof m.elo === 'number' && Number.isFinite(m.elo)) ? Math.round(m.elo) : 1000;
+   const wins = Number(m.wins) || 0;
+   const losses = Number(m.losses) || 0;
+   const draws = Number(m.draws) || 0;
+   const played = Number(m.played) || (wins + losses + draws);
+   const dRec = (m.eloDaily && m.eloDaily[dateKey]) ? m.eloDaily[dateKey] : null;
+   const mRec = (m.eloMonthly && m.eloMonthly[monthKey]) ? m.eloMonthly[mKeyOr(monthKey)] : null;
+   return {
+    id: m.id || '',
+    code: String(m.code || '').trim().toUpperCase(),
+    name: m.name || 'Member',
+    elo, wins, losses, draws, played,
+    dRec, mRec
+   };
+  });
+
+  function mKeyOr(k){ return k; }
+
+  if(period === 'daily'){
+   list.sort((a, b) => {
+    const aHas = a.dRec ? 1 : 0;
+    const bHas = b.dRec ? 1 : 0;
+    if(bHas !== aHas) return bHas - aHas;
+    const aDelta = a.dRec ? (Number(a.dRec.delta) || 0) : -999999;
+    const bDelta = b.dRec ? (Number(b.dRec.delta) || 0) : -999999;
+    if(bDelta !== aDelta) return bDelta - aDelta;
+    if(b.elo !== a.elo) return b.elo - a.elo;
+    return (b.dRec ? (Number(b.dRec.wins)||0) : 0) - (a.dRec ? (Number(a.dRec.wins)||0) : 0);
+   });
+  } else if(period === 'monthly'){
+   list.sort((a, b) => {
+    const aHas = a.mRec ? 1 : 0;
+    const bHas = b.mRec ? 1 : 0;
+    if(bHas !== aHas) return bHas - aHas;
+    const aDelta = a.mRec ? (Number(a.mRec.delta) || 0) : -999999;
+    const bDelta = b.mRec ? (Number(b.mRec.delta) || 0) : -999999;
+    if(bDelta !== aDelta) return bDelta - aDelta;
+    if(b.elo !== a.elo) return b.elo - a.elo;
+    return (b.mRec ? (Number(b.mRec.wins)||0) : 0) - (a.mRec ? (Number(a.mRec.wins)||0) : 0);
+   });
+  } else {
+   list.sort((a, b) => {
+    if(b.elo !== a.elo) return b.elo - a.elo;
+    if(b.wins !== a.wins) return b.wins - a.wins;
+    return b.played - a.played;
+   });
+  }
+  return list;
+ }
+
+ function formatDeltaHtml(delta, hasRec){
+  if(!hasRec) return `<span class="elo-lb-delta neu">Belum main</span>`;
+  const d = Math.round(Number(delta) || 0);
+  if(d > 0) return `<span class="elo-lb-delta pos">▲ +${d} ELO</span>`;
+  if(d < 0) return `<span class="elo-lb-delta neg">▼ ${d} ELO</span>`;
+  return `<span class="elo-lb-delta neu">±0 ELO</span>`;
+ }
+
+ async function renderEloLeaderboardModal(forceCloud){
+  const wrap = document.getElementById('eloLbListWrap');
+  const descEl = document.getElementById('eloLbPeriodDesc');
+  const cntEl = document.getElementById('eloLbCountBadge');
+  const dateIn = document.getElementById('eloLbDateInput');
+  const monthIn = document.getElementById('eloLbMonthInput');
+  const decorBox = document.getElementById('eloLbDecorControlBox');
+  if(!wrap) return;
+
+  if(decorBox) decorBox.hidden = isMemberPortalNow();
+  if(dateIn){ dateIn.hidden = (modalPeriod !== 'daily'); dateIn.value = modalDateKey; }
+  if(monthIn){ monthIn.hidden = (modalPeriod !== 'monthly'); monthIn.value = modalMonthKey; }
+  if(descEl){
+   if(modalPeriod === 'daily') descEl.textContent = '📅 Peringkat ELO Harian:';
+   else if(modalPeriod === 'monthly') descEl.textContent = '🗓️ Peringkat ELO Bulanan:';
+   else descEl.textContent = '👑 Peringkat ELO Tertinggi hingga Terbawah (Semua Waktu)';
+  }
+
+  document.querySelectorAll('#eloLbTabs .elo-lb-tab').forEach(b => {
+   b.classList.toggle('active', b.dataset.lbperiod === modalPeriod);
+  });
+
+  const members = await fetchMembersForLeaderboard(forceCloud);
+  const ranked = buildRankedList(members, modalPeriod, modalDateKey, modalMonthKey);
+  if(cntEl) cntEl.textContent = `${ranked.length} Member`;
+
+  if(!ranked.length){
+   wrap.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:28px 12px;font-size:13px">Belum ada data member terdaftar.</div>`;
+   return;
+  }
+
+  const myCode = (typeof mpMyCode !== 'undefined' && mpMyCode) ? String(mpMyCode).trim().toUpperCase() : '';
+  wrap.innerHTML = ranked.map((item, idx) => {
+   const rank = idx + 1;
+   const rCls = rank === 1 ? ' rank-1' : (rank === 2 ? ' rank-2' : (rank === 3 ? ' rank-3' : ''));
+   const badge = rank === 1 ? '🥇' : (rank === 2 ? '🥈' : (rank === 3 ? '🥉' : `#${rank}`));
+   const isMe = (myCode && item.code === myCode);
+   let subTxt = `Total: ${item.played} Laga · M ${item.wins} · K ${item.losses} · R ${item.draws}`;
+   let deltaHtml = '';
+   if(modalPeriod === 'daily'){
+    if(item.dRec){
+     subTxt = `Hari ini (${modalDateKey}): ${item.dRec.games} Laga · M ${item.dRec.wins||0} · K ${item.dRec.losses||0} · R ${item.dRec.draws||0}`;
+    } else {
+     subTxt = `Belum bertanding pada ${modalDateKey} · Total ${item.played} Laga`;
+    }
+    deltaHtml = formatDeltaHtml(item.dRec ? item.dRec.delta : 0, Boolean(item.dRec));
+   } else if(modalPeriod === 'monthly'){
+    if(item.mRec){
+     subTxt = `Bulan ${modalMonthKey}: ${item.mRec.games} Laga · M ${item.mRec.wins||0} · K ${item.mRec.losses||0} · R ${item.mRec.draws||0}`;
+    } else {
+     subTxt = `Belum bertanding di bulan ${modalMonthKey} · Total ${item.played} Laga`;
+    }
+    deltaHtml = formatDeltaHtml(item.mRec ? item.mRec.delta : 0, Boolean(item.mRec));
+   } else {
+    const todayDelta = item.dRec ? (Number(item.dRec.delta) || 0) : 0;
+    if(item.dRec){
+     deltaHtml = formatDeltaHtml(todayDelta, true).replace(' ELO', ' hari ini');
+    }
+   }
+   return `
+    <div class="elo-lb-row${rCls}"${isMe ? ' style="outline:2px solid #72fff0"' : ''}>
+     <div class="elo-lb-rank-badge">${badge}</div>
+     <div class="elo-lb-info">
+      <div class="elo-lb-name">${escHtml(item.name)}${isMe ? ' <span style="color:#72fff0;font-size:11px">(Anda)</span>' : ''}</div>
+      <div class="elo-lb-sub">${subTxt}</div>
+     </div>
+     <div class="elo-lb-score-col">
+      <span class="elo-lb-main-elo">⭐ ${item.elo}</span>
+      ${deltaHtml}
+     </div>
+    </div>
+   `;
+  }).join('');
+ }
+
+ // --- RENDER DEKORASI PERINGKAT ELO DI LAYAR 3D (TEPI KIRI - TIDAK MENUTUPI PAPAN CATUR) ---
+ window.renderHost3DEloDecor = function(){
+  const box = document.getElementById('host3DEloDecor');
+  const listEl = document.getElementById('host3DEloDecorList');
+  const titleEl = document.getElementById('host3DEloDecorTitle');
+  const colBtn = document.getElementById('h3dEloCollapseBtn');
+  if(!box || !listEl) return;
+
+  if(isMemberPortalNow() || (typeof isLiveAnalysisTab !== 'undefined' && isLiveAnalysisTab)){
+   box.hidden = true;
+   return;
+  }
+
+  const cb = document.getElementById('eloLbShowOn3DCheckbox');
+  const posSel = document.getElementById('eloLb3DPosSelect');
+  const limSel = document.getElementById('eloLb3DLimitSelect');
+  if(cb) cb.checked = Boolean(decorCfg.enabled);
+  if(posSel) posSel.value = decorCfg.pos || 'tl';
+  if(limSel) limSel.value = String(decorCfg.limit || 8);
+
+  box.hidden = !decorCfg.enabled;
+  if(!decorCfg.enabled) return;
+
+  box.classList.toggle('is-collapsed', Boolean(decorCfg.collapsed));
+  if(colBtn) colBtn.textContent = decorCfg.collapsed ? '+' : '−';
+
+  box.classList.remove('pos-tl', 'pos-ml', 'pos-bl');
+  if(typeof decorCfg.customLeft === 'number' && typeof decorCfg.customTop === 'number' && window.innerWidth > 720){
+   box.style.left = decorCfg.customLeft + 'px';
+   box.style.top = decorCfg.customTop + 'px';
+   box.style.bottom = 'auto';
+   box.style.transform = 'none';
+  } else {
+   box.style.left = '';
+   box.style.top = '';
+   box.style.bottom = '';
+   box.style.transform = '';
+   box.classList.add('pos-' + (decorCfg.pos || 'tl'));
+  }
+
+  const p = decorCfg.period || 'all';
+  if(titleEl){
+   titleEl.textContent = p === 'daily' ? '📅 TOP ELO HARIAN' : (p === 'monthly' ? '🗓️ TOP ELO BULANAN' : '🏆 TOP ELO MEMBER');
+  }
+  box.querySelectorAll('.h3d-elo-tbtn').forEach(b => b.classList.toggle('active', b.dataset.d3period === p));
+
+  const src = (typeof memberList !== 'undefined' && Array.isArray(memberList)) ? memberList : [];
+  const ranked = buildRankedList(src, p, getTodayDateKey(), getThisMonthKey()).slice(0, Number(decorCfg.limit) || 8);
+  if(!ranked.length){
+   listEl.innerHTML = `<div style="font-size:10px;color:#94a3b8;text-align:center;padding:8px 4px">Belum ada member</div>`;
+   return;
+  }
+
+  listEl.innerHTML = ranked.map((it, idx) => {
+   const rk = idx + 1;
+   const rCls = rk === 1 ? ' r1' : (rk === 2 ? ' r2' : (rk === 3 ? ' r3' : ''));
+   const badge = rk === 1 ? '🥇' : (rk === 2 ? '🥈' : (rk === 3 ? '🥉' : String(rk)));
+   let valTxt = String(it.elo);
+   let valCls = '';
+   if(p === 'daily'){
+    if(it.dRec){
+     const d = Math.round(Number(it.dRec.delta) || 0);
+     valTxt = `${d >= 0 ? '+' : ''}${d} (${it.elo})`;
+     valCls = d > 0 ? ' pos' : (d < 0 ? ' neg' : '');
+    } else {
+     valTxt = `— (${it.elo})`;
+    }
+   } else if(p === 'monthly'){
+    if(it.mRec){
+     const d = Math.round(Number(it.mRec.delta) || 0);
+     valTxt = `${d >= 0 ? '+' : ''}${d} (${it.elo})`;
+     valCls = d > 0 ? ' pos' : (d < 0 ? ' neg' : '');
+    } else {
+     valTxt = `— (${it.elo})`;
+    }
+   }
+   return `<div class="h3d-elo-item${rCls}"><span class="h3d-elo-rk">${badge}</span><span class="h3d-elo-nm">${escHtml(it.name)}</span><span class="h3d-elo-val${valCls}">${valTxt}</span></div>`;
+  }).join('');
+ };
+
+ window.openEloLeaderboardModal = function(){
+  const modal = document.getElementById('eloLeaderboardModal');
+  if(!modal) return;
+  modal.hidden = false;
+  modalDateKey = getTodayDateKey();
+  modalMonthKey = getThisMonthKey();
+  renderEloLeaderboardModal(true);
+ };
+
+ // Event Listeners Modal
+ document.getElementById('eloLeaderboardMenuBtn')?.addEventListener('click', () => window.openEloLeaderboardModal());
+ document.getElementById('mpDashEloRankBtn')?.addEventListener('click', () => window.openEloLeaderboardModal());
+ document.getElementById('closeEloLeaderboardBtn')?.addEventListener('click', () => {
+  const m = document.getElementById('eloLeaderboardModal');
+  if(m) m.hidden = true;
+ });
+ document.getElementById('eloLeaderboardModal')?.addEventListener('click', (ev) => {
+  if(ev.target && ev.target.id === 'eloLeaderboardModal') ev.target.hidden = true;
+ });
+ document.getElementById('eloLbRefreshBtn')?.addEventListener('click', () => renderEloLeaderboardModal(true));
+
+ document.querySelectorAll('#eloLbTabs .elo-lb-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+   modalPeriod = btn.dataset.lbperiod || 'all';
+   renderEloLeaderboardModal(false);
+  });
+ });
+ document.getElementById('eloLbDateInput')?.addEventListener('change', (ev) => {
+  if(ev.target.value){ modalDateKey = ev.target.value; renderEloLeaderboardModal(false); }
+ });
+ document.getElementById('eloLbMonthInput')?.addEventListener('change', (ev) => {
+  if(ev.target.value){ modalMonthKey = ev.target.value; renderEloLeaderboardModal(false); }
+ });
+
+ // Event Listeners Kontrol Dekorasi 3D
+ document.getElementById('eloLbShowOn3DCheckbox')?.addEventListener('change', (ev) => {
+  decorCfg.enabled = Boolean(ev.target.checked);
+  saveDecorCfg(decorCfg);
+  window.renderHost3DEloDecor();
+ });
+ document.getElementById('eloLb3DPosSelect')?.addEventListener('change', (ev) => {
+  decorCfg.pos = ev.target.value || 'tl';
+  decorCfg.customLeft = null;
+  decorCfg.customTop = null;
+  saveDecorCfg(decorCfg);
+  window.renderHost3DEloDecor();
+ });
+ document.getElementById('eloLb3DLimitSelect')?.addEventListener('change', (ev) => {
+  decorCfg.limit = Number(ev.target.value) || 8;
+  saveDecorCfg(decorCfg);
+  window.renderHost3DEloDecor();
+ });
+
+ document.querySelectorAll('#host3DEloDecor .h3d-elo-tbtn').forEach(btn => {
+  btn.addEventListener('click', (ev) => {
+   ev.stopPropagation();
+   decorCfg.period = btn.dataset.d3period || 'all';
+   saveDecorCfg(decorCfg);
+   window.renderHost3DEloDecor();
+  });
+ });
+ document.getElementById('h3dEloExpandModalBtn')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  modalPeriod = decorCfg.period || 'all';
+  window.openEloLeaderboardModal();
+ });
+ document.getElementById('h3dEloCollapseBtn')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  decorCfg.collapsed = !decorCfg.collapsed;
+  saveDecorCfg(decorCfg);
+  window.renderHost3DEloDecor();
+ });
+ document.getElementById('h3dEloHideBtn')?.addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  decorCfg.enabled = false;
+  saveDecorCfg(decorCfg);
+  window.renderHost3DEloDecor();
+ });
+
+ // Drag bebas di area tepi layar 3D agar selalu bisa digeser ke ruang kosong mana saja
+ (function initDecorDrag(){
+  const box = document.getElementById('host3DEloDecor');
+  const handle = document.getElementById('host3DEloDecorDragHead');
+  if(!box || !handle) return;
+  let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+  handle.addEventListener('pointerdown', (e) => {
+   if(e.target && e.target.closest('button')) return;
+   if(window.innerWidth <= 720) return;
+   const parent = box.offsetParent || document.querySelector('.stage-wrap');
+   if(!parent) return;
+   dragging = true;
+   sx = e.clientX; sy = e.clientY;
+   ox = box.offsetLeft; oy = box.offsetTop;
+   handle.setPointerCapture?.(e.pointerId);
+  });
+  window.addEventListener('pointermove', (e) => {
+   if(!dragging) return;
+   const parent = box.offsetParent || document.querySelector('.stage-wrap');
+   const maxL = Math.max(8, (parent ? parent.clientWidth : window.innerWidth) - box.offsetWidth - 8);
+   const maxT = Math.max(8, (parent ? parent.clientHeight : window.innerHeight) - box.offsetHeight - 8);
+   const nx = Math.max(8, Math.min(maxL, ox + (e.clientX - sx)));
+   const ny = Math.max(8, Math.min(maxT, oy + (e.clientY - sy)));
+   box.classList.remove('pos-tl', 'pos-ml', 'pos-bl');
+   box.style.left = Math.round(nx) + 'px';
+   box.style.top = Math.round(ny) + 'px';
+   box.style.bottom = 'auto';
+   box.style.transform = 'none';
+   decorCfg.customLeft = Math.round(nx);
+   decorCfg.customTop = Math.round(ny);
+  });
+  window.addEventListener('pointerup', () => {
+   if(!dragging) return;
+   dragging = false;
+   saveDecorCfg(decorCfg);
+  });
+ })();
+
+ // Otomatis perbarui dekorasi 3D setiap kali daftar member / ELO berubah
+ if(typeof renderMemberUI === 'function'){
+  const _origRenderMemberUI185 = renderMemberUI;
+  renderMemberUI = function(){
+   const r = _origRenderMemberUI185.apply(this, arguments);
+   try{
+    window.renderHost3DEloDecor();
+    const m = document.getElementById('eloLeaderboardModal');
+    if(m && !m.hidden) renderEloLeaderboardModal(false);
+   }catch(e){}
+   return r;
+  };
+ }
+
+ // Render awal saat aplikasi dibuka
+ setTimeout(() => { window.renderHost3DEloDecor(); }, 400);
 })();
 </script>
 
